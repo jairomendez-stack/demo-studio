@@ -16,3 +16,31 @@ Every key except `version` is optional; `templates/config.yaml` shows them all w
 - **Heavy stages**: `executor: auto | local | slurm` and the `slurm:` envelope; `cpu:` limits local runs.
 - **Secrets** never go in the config: name environment variables in `terminal.secret_env`, or give a command
   (`web.login.command`) that prints a one-time login link.
+
+## Spec reference
+
+A spec is a YAML file (usually `.demo-studio/specs/<id>.yaml`). `demo-studio validate <spec>` checks it.
+The schema is `src/spec/spec.schema.json`.
+
+| Key | Where | Meaning |
+|---|---|---|
+| `id`, `type`, `title` | all | `type`: `web`, `terminal` or `presentation` |
+| `steps` | web, terminal | the demo, in order (below) |
+| `outro` | web, terminal | `{caption, narration}` shown on the last frame |
+| `inputs` | web, terminal | values this spec needs from an earlier spec, e.g. `[rule_id]` |
+| `cleanup` | web, terminal | actions run after recording, always, never recorded |
+| `reproducible` | all | `false` when the environment cannot be reset to a known state |
+| `narration`, `overlays` | all | override the config's |
+| `deck`, `sections`, `base`, `chapters`, `demo_card` | presentation | see "Presentations" |
+
+**A step**: `caption`, `narration`, `action` (or `actions`: a list), optional `use: web|terminal` (switch
+driver for this step), `expect` (a selector, or `{text|regex}` in a terminal, that must appear), `capture`
+(`{name: "/regex with (group)/"}`, then `{name}` works in later steps and specs), `hold_min_s`, `edit`.
+Each step stays on screen at least as long as its narration plus 0.4 s.
+
+**Web actions**: `goto: "/path"`, `click: <selector>`, `type: {into: <selector>, text, delay_ms}`,
+`scroll_to: <selector>`, `wait: <seconds>`. Selectors: `{css}`, `{label}`, `{placeholder}`, `{role, name}`,
+`{text}`; a value in `/slashes/` is a regular expression.
+
+**Terminal actions**: `run: "<command>"`, `type: {text, delay_ms}`, `key: Enter|Ctrl+C|Tab|Up|Down|Escape`,
+`wait_for: {text|regex, timeout_s}`, `wait_exit: {code}`, `clear: true`, `wait: <seconds>`.

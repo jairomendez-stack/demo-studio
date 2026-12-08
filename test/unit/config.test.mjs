@@ -72,6 +72,7 @@ test("init writes config and examples once, never overwrites", () => {
   const f = join(dir, ".demo-studio", "config.yaml");
   assert.ok(existsSync(f));
   assert.ok(existsSync(join(dir, ".demo-studio", "specs", "example-web.yaml")));
+  assert.doesNotThrow(() => loadConfig(dir)); // the template itself parses and validates
   writeFileSync(f, "version: 1 # mine\n");
   assert.equal(spawnSync(process.execPath, [BIN, "init", dir]).status, 1);
   assert.equal(readFileSync(f, "utf8"), "version: 1 # mine\n");
