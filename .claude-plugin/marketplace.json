@@ -1,0 +1,16 @@
+{
+  "name": "demo-studio",
+  "owner": {
+    "name": "Jairo Mendez"
+  },
+  "metadata": {
+    "description": "Demo Studio: narrated, reproducible demo videos and presentations for web apps and terminals."
+  },
+  "plugins": [
+    {
+      "name": "demo-studio",
+      "source": "./plugin",
+      "description": "Narrated, reproducible demo videos and presentations for web apps and terminals, from YAML specs."
+    }
+  ]
+}

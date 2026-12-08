@@ -1,0 +1,32 @@
+/*
+ * Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+ *
+ * The contents of this file and all related materials provided herein (the "Product")
+ * may not be used except pursuant to a separate written agreement signed by a duly
+ * authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+ *
+ * Without limiting the foregoing, you may not, at any time or for any reason,
+ * directly or indirectly, in whole or in part: (i) copy, modify, or create
+ * derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+ * assign, distribute, publish, transfer, or otherwise make available the Product;
+ * (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+ * or (iv) remove any proprietary notices from the Product.
+ */
+/* Built-in slide layouts for `deck: {adapter: generated}`, styled by the brand tokens (--ink, --paper,
+   --accent, --accent-2, --heading, --body) that the slides stage defines from the config. */
+section.g { padding: 128px; background: var(--paper); color: var(--ink); font-family: var(--body), sans-serif; display: flex; flex-direction: column; gap: 48px; }
+section.g h1, section.g h2 { font-family: var(--heading), sans-serif; font-weight: 700; line-height: 1.08; }
+section.g .eyebrow { font-size: 26px; font-weight: 600; letter-spacing: 4px; color: var(--accent); text-transform: uppercase; }
+section.g.title { background: var(--ink); color: var(--paper); justify-content: center; }
+section.g.title h1 { font-size: 112px; max-width: 1500px; }
+section.g.title .sub { font-size: 44px; opacity: .85; max-width: 1400px; }
+section.g.title .rule { width: 160px; height: 8px; background: var(--accent); }
+section.g h2 { font-size: 72px; }
+section.g ul.bullets { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 28px; }
+section.g ul.bullets li { font-size: 40px; line-height: 1.3; padding-left: 40px; position: relative; }
+section.g ul.bullets li::before { content: ""; position: absolute; left: 0; top: .45em; width: 16px; height: 16px; background: var(--accent); }
+section.g.statement { justify-content: center; }
+section.g.statement .big { font-family: var(--heading), sans-serif; font-size: 96px; font-weight: 700; line-height: 1.1; max-width: 1600px; }
+section.g.statement .big::after { content: ""; display: block; width: 160px; height: 8px; margin-top: 48px; background: var(--accent); }
+section.g.image img { width: 1664px; height: 640px; object-fit: contain; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
+section.g .caption { font-size: 28px; opacity: .75; }

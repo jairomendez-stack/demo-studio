@@ -1,0 +1,44 @@
+{
+  "$id": "demo-studio/config",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "install_dir": { "type": ["string", "null"] },
+    "runs_dir": { "type": ["string", "null"] },
+    "work_dir": { "type": ["string", "null"] },
+    "executor": { "enum": ["auto", "local", "slurm"] },
+    "slurm": { "type": "object", "additionalProperties": false, "properties": {
+      "partition": { "type": "string" }, "cpus": { "type": "integer", "minimum": 1 }, "mem": { "type": "string" },
+      "time": { "type": "object", "additionalProperties": false, "properties": { "tts": { "type": "string" }, "render": { "type": "string" }, "slides": { "type": "string" } } },
+      "extra": { "type": "array", "items": { "type": "string" } } } },
+    "cpu": { "type": "object", "additionalProperties": false, "properties": {
+      "cores": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "const": "all" }] }, "nice": { "type": "integer", "minimum": 0, "maximum": 19 } } },
+    "environment": { "type": "object", "additionalProperties": false, "required": ["name", "kind"], "properties": {
+      "name": { "type": "string" }, "kind": { "enum": ["testing", "staging", "other"] }, "user_permission_granted": { "type": "boolean" } } },
+    "web": { "type": "object", "additionalProperties": false, "properties": {
+      "base_url": { "type": ["string", "null"] }, "allowed_urls": { "type": "array", "items": { "type": "string" } },
+      "viewport": { "type": "object", "additionalProperties": false, "properties": { "width": { "type": "integer" }, "height": { "type": "integer" }, "scale": { "type": "number" } } },
+      "login": { "type": "object", "additionalProperties": false, "required": ["method"], "properties": {
+        "method": { "enum": ["none", "link_command", "form", "storage_state"] },
+        "command": { "type": "array", "items": { "type": "string" } },
+        "then_click": { "type": "object" },
+        "form": { "type": "object" },
+        "storage_state": { "type": "string" } } } } },
+    "terminal": { "type": "object", "additionalProperties": false, "properties": {
+      "shell": { "type": "array", "items": { "type": "string" }, "minItems": 1 }, "cwd": { "type": "string" },
+      "env": { "type": "object", "additionalProperties": { "type": "string" } },
+      "secret_env": { "type": "array", "items": { "type": "string" } },
+      "size": { "type": "object", "additionalProperties": false, "properties": { "cols": { "type": "integer" }, "rows": { "type": "integer" } } },
+      "font": { "type": "object", "additionalProperties": false, "properties": { "family": { "type": "string" }, "size": { "type": "number" } } } } },
+    "brand": { "type": "object", "additionalProperties": false, "properties": {
+      "colors": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } },
+      "fonts": { "type": "object", "additionalProperties": { "type": "string" } }, "logo": { "type": ["string", "null"] } } },
+    "narration": { "type": "object", "additionalProperties": false, "properties": {
+      "engine": { "const": "kokoro" }, "voice": { "type": "string" }, "speed": { "type": "number", "minimum": 0.5, "maximum": 2 },
+      "master": { "type": ["string", "null"] }, "slide_pad_s": { "type": "number" }, "beat_gap_s": { "type": "number" } } },
+    "overlays": { "type": "object", "additionalProperties": false, "properties": { "badge": { "type": ["string", "null"] }, "highlight_clicks": { "type": "boolean" } } },
+    "sensitive_patterns": { "type": "array", "items": { "type": "string" } }
+  }
+}

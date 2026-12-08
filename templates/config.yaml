@@ -1,0 +1,54 @@
+# Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+#
+# The contents of this file and all related materials provided herein (the "Product")
+# may not be used except pursuant to a separate written agreement signed by a duly
+# authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+#
+# Without limiting the foregoing, you may not, at any time or for any reason,
+# directly or indirectly, in whole or in part: (i) copy, modify, or create
+# derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+# assign, distribute, publish, transfer, or otherwise make available the Product;
+# (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+# or (iv) remove any proprietary notices from the Product.
+
+# Demo Studio project config (docs/guide.md, "Config"). Every key is optional except version;
+# the values below are the defaults unless marked "example".
+version: 1
+
+# Where things live. null = default: on the Niobium cluster /share/basingse/scratch/$USER/demo-studio/{install,runs}
+# and /opt/$USER/demo-studio for scratch; elsewhere ~/.local/share/demo-studio and ~/.cache/demo-studio.
+install_dir: null
+runs_dir: null
+work_dir: null
+
+# Heavy stages (narration, render): auto = Slurm when sbatch exists, else local.
+executor: auto
+slurm: { partition: auto, cpus: 16, mem: 32G, extra: [] }    # auto: batch, or batch-contr for contractor groups
+cpu: { cores: 16, nice: 19 }                                  # limit for local heavy stages
+
+# The environment gate: only testing or staging, unless the owner granted permission.
+environment:
+  name: test                       # example
+  kind: testing                    # testing | staging | other
+  user_permission_granted: false
+
+web:
+  base_url: http://127.0.0.1:8080  # example
+  allowed_urls: []                 # empty = base_url and below
+  login:
+    method: none                   # none | link_command | form | storage_state
+    # command: ["./scripts/login-link.sh"]   # link_command: prints a one-time URL (never logged)
+
+terminal:
+  shell: [bash, --noprofile, --norc]   # a clean bash; use [bash, --login] for your modules and PATH
+  cwd: .
+  env: { PS1: "$ " }               # example
+  secret_env: []                   # names of variables passed to the shell but never shown or logged
+
+brand:
+  colors: { ink: "#14213D", paper: "#F6F5F1", accent: "#E07A2E", accent_2: "#2A78D6" }
+  fonts: { heading: Space Grotesk, body: Inter }
+
+narration: { voice: af_bella, speed: 0.95 }   # demo-studio voices --sample <name>
+overlays: { badge: "TEST INSTANCE", highlight_clicks: true }   # example badge
+sensitive_patterns: []             # extra regexes; email and long tokens are built in

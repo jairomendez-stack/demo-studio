@@ -1,0 +1,6 @@
+{
+  "name": "demo-studio",
+  "version": "0.1.0",
+  "description": "Write, approve and render narrated demo videos and presentations (web apps and terminals) with the demo-studio CLI.",
+  "author": { "name": "Jairo Mendez" }
+}
