@@ -55,3 +55,7 @@ test("skills require approved narration before run, keep secrets out of specs, a
   }
   assert.match(readFileSync(join(SKILLS, "demo-init", "SKILL.md"), "utf8"), /kind: other|user_permission_granted/);
 });
+
+test("I9: skills call demo-studio directly, never through npx (which would fetch from the public registry)", () => {
+  for (const s of readdirSync(SKILLS)) assert.ok(!/npx\s+demo-studio/.test(readFileSync(join(SKILLS, s, "SKILL.md"), "utf8")), s);
+});

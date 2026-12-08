@@ -15,18 +15,20 @@ Linux x86-64 with Node 22+, Google Chrome (or Chromium) and Python 3.10+.
 ```bash
 git clone <repo> demo-studio && cd demo-studio
 npm ci                        # approve the install scripts of ffmpeg-static, esbuild and node-pty when asked
-npx demo-studio setup         # voice model, Python venv, ffmpeg, GSAP, fonts, and (cluster) a shared copy for jobs
-npx demo-studio doctor        # all ok?   On the Niobium cluster also: npx demo-studio doctor --slurm
+export PATH="$PWD/bin:$PATH"  # put it in your shell rc; never use `npx demo-studio` (it would fetch from the
+                              # public npm registry, where "demo-studio" is not this tool)
+demo-studio setup             # voice model, venv, ffmpeg, GSAP, fonts, render browser, a shared copy for jobs
+demo-studio doctor            # all ok?   On the Niobium cluster also: demo-studio doctor --slurm
 ```
 
 ## Quick start
 
 ```bash
 cd my-project
-npx demo-studio init                                  # .demo-studio/config.yaml + example specs
+demo-studio init                                  # .demo-studio/config.yaml + example specs
 $EDITOR .demo-studio/config.yaml                      # base_url, environment, login, terminal shell, brand
-npx demo-studio validate .demo-studio/specs/example-terminal.yaml
-npx demo-studio run .demo-studio/specs/example-terminal.yaml
+demo-studio validate .demo-studio/specs/example-terminal.yaml
+demo-studio run .demo-studio/specs/example-terminal.yaml
 # -> .demo-studio/out/example-terminal/{video.mp4, qa-report.md, meta.json, frames/}
 ```
 

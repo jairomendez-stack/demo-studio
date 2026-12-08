@@ -60,7 +60,8 @@ test("a short step is held to its floor; a long one is not padded", async () => 
   const steps = await runSteps({ spec, timing, drivers: { web: w.driver }, vars: {}, clock: w.clock, t0: 100 });
   const on = (s) => +(s.end_s - s.start_s).toFixed(3);
   assert.equal(on(steps[0]), 2.4);
-  assert.equal(on(steps[1]), 5.3); // 0.3 s lead + 5 s action > 1.4 s floor
+  // I8: 0.3 s lead + 5 s action > 1.4 s floor, then the result stays 1 s (settle) before the next step
+  assert.equal(on(steps[1]), 6.3);
 });
 
 test("capture stores the regex group and fills later actions", async () => {

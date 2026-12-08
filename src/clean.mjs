@@ -16,10 +16,11 @@ import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { makeContext } from "./context.mjs";
 import { loadSpec, findProject } from "./spec/load.mjs";
+import { runDirFor } from "./run.mjs";
 
 /** Remove the run dir of `spec` and, with `all`, the caches in the work dir (never the install dir). */
-export function clean(spec, ctx, { all = false } = {}) {
-  const removed = [join(ctx.dirs.runsDir, spec.id)];
+export function clean(spec, ctx, { all = false, project = "." } = {}) {
+  const removed = [runDirFor(ctx, spec, project)];
   if (all) removed.push(...["cache", "tmp", "home", "hyperframes-config", "hyperframes"].map((d) => join(ctx.dirs.workDir, d)));
   for (const d of removed) rmSync(d, { recursive: true, force: true });
   return removed;
@@ -28,7 +29,8 @@ export function clean(spec, ctx, { all = false } = {}) {
 export function register(program) {
   program.command("clean").argument("<spec>").option("--all", "also remove caches in the work dir").option("--project <dir>")
     .description("remove a spec's intermediate files").action((p, o) => {
-      const ctx = makeContext(resolve(o.project ?? findProject(p)));
-      for (const d of clean(loadSpec(p, ctx.config), ctx, { all: o.all })) console.log(`removed ${d}`);
+      const project = resolve(o.project ?? findProject(p));
+      const ctx = makeContext(project);
+      for (const d of clean(loadSpec(p, ctx.config), ctx, { all: o.all, project })) console.log(`removed ${d}`);
     });
 }

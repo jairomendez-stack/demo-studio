@@ -35,6 +35,26 @@ import { checkGate } from "./config.mjs";
 import { run, toolPath } from "./sys.mjs";
 import { CliError } from "./cli.mjs";
 
+/** What each stage writes in a run dir (removed before it runs, so a rerun never mixes in stale files; I4). */
+export const STAGE_OUTPUTS = {
+  tts: ["tts", "timing.json", "tts-request.json"], capture: ["capture.mp4", "capture.json", "text"],
+  edit: ["edited.mp4", "edited.json", "still.jpg"], slides: ["slides", "slides.pdf"], compose: ["film"], render: ["video.mp4"], qa: [],
+};
+const OUT_FILES = ["video.mp4", "slides.pdf", "qa-report.md", "meta.json", "frames"];
+
+/** Empty the out dir and copy the fresh video (and PDF) in; a missing video means render did not run (I4). */
+export function prepareOut(runDir, outDir) {
+  for (const f of OUT_FILES) rmSync(join(outDir, f), { recursive: true, force: true });
+  if (!existsSync(join(runDir, "video.mp4"))) throw new CliError(`no video.mp4 in ${runDir}: run the render stage first`);
+  mkdirSync(outDir, { recursive: true });
+  for (const f of ["video.mp4", "slides.pdf"]) if (existsSync(join(runDir, f))) copyFileSync(join(runDir, f), join(outDir, f));
+}
+
+/** A spec's run dir: per project, so two projects with the same spec id never share one (final review I7). */
+export function runDirFor(ctx, spec, project) {
+  return join(ctx.dirs.runsDir, `${spec.id}-${createHash("sha256").update(resolve(project)).digest("hex").slice(0, 8)}`);
+}
+
 export function stagesFor(spec) {
   return spec.type === "presentation" ? ["tts", "capture", "edit", "slides", "compose", "render", "qa"] : ["tts", "capture", "edit", "compose", "render", "qa"];
 }
@@ -78,32 +98,38 @@ export async function runPipeline(specPath, { stage, from, local, runDir: runDir
   const spec = loadSpec(specPath, ctx.config);
   const errors = checkSpec(spec);
   if (errors.length) throw new CliError(`${specPath}:\n  ${errors.join("\n  ")}`, 2);
-  const runDir = resolve(runDirOpt ?? join(ctx.dirs.runsDir, spec.id));
+  const runDir = resolve(runDirOpt ?? runDirFor(ctx, spec, proj));
   const outDir = join(proj, ".demo-studio", "out", spec.id);
   mkdirSync(runDir, { recursive: true }); mkdirSync(outDir, { recursive: true });
+  // Until QA passes again, the out dir must not show a previous run's video and report as current (I4).
+  for (const f of OUT_FILES) rmSync(join(outDir, f), { recursive: true, force: true });
   const runs = recordedRuns(spec, runDir, ctx.config);
   const narrated = spec.type === "presentation" ? [{ spec, runDir }, ...runs] : runs;
   const heavy = (name, dir, fn) => runHeavy(name, { runDir: dir, ctx, local, log }, fn);
   const each = (fn) => async () => { for (const r of runs) await fn(r); };
   const stages = {
-    tts: { outputs: ["tts", "timing.json", "tts-request.json"], run: async () => {
+    tts: { outputs: STAGE_OUTPUTS.tts, run: async () => {
       for (const n of narrated) {
         mkdirSync(n.runDir, { recursive: true });
+        for (const o of STAGE_OUTPUTS.tts) rmSync(join(n.runDir, o), { recursive: true, force: true });
         const req = ttsRequest(n.spec);
         writeFileSync(join(n.runDir, "tts-request.json"), JSON.stringify(req, null, 2) + "\n");
         await heavy("tts", n.runDir, () => runTts(req, n.runDir, ctx));
       }
     } },
     capture: { outputs: [], run: async () => { checkGate(ctx.config); await capture(runs.map(({ spec: s, runDir: d }) => ({ spec: s, runDir: d })), ctx, { log }); } },
-    edit: { outputs: [], run: each(async (r) => { await edit(r.spec, r.runDir, ctx); if (spec.type === "presentation") await demoStill(r.runDir); }) },
-    slides: { outputs: ["slides", "slides.pdf"], run: async () => {
+    edit: { outputs: STAGE_OUTPUTS.edit, run: each(async (r) => {
+      for (const o of STAGE_OUTPUTS.edit) rmSync(join(r.runDir, o), { recursive: true, force: true });
+      await edit(r.spec, r.runDir, ctx); if (spec.type === "presentation") await demoStill(r.runDir);
+    }) },
+    slides: { outputs: STAGE_OUTPUTS.slides, run: async () => {
       const stills = Object.fromEntries(spec.sections.filter((s) => s.demo).map((s) => [s.slide, join(runs.find((r) => r.spec._path === specRelative(spec, s.demo.spec)).runDir, "still.jpg")]));
       await renderSlides(loadDeck(spec, ctx.config, { stills }), runDir, ctx);
     } },
-    compose: { outputs: ["film"], run: async () => { buildFilm(spec, runDir, ctx); } },
-    render: { outputs: ["video.mp4"], run: async () => heavy("render", runDir, () => render(runDir, ctx, { log })) },
+    compose: { outputs: STAGE_OUTPUTS.compose, run: async () => { buildFilm(spec, runDir, ctx); } },
+    render: { outputs: STAGE_OUTPUTS.render, run: async () => heavy("render", runDir, () => render(runDir, ctx, { log })) },
     qa: { outputs: [], run: async () => {
-      for (const f of ["video.mp4", "slides.pdf"]) if (existsSync(join(runDir, f))) copyFileSync(join(runDir, f), join(outDir, f));
+      prepareOut(runDir, outDir);
       const r = await qa(spec, runDir, outDir, ctx, { runs: runs.map((x) => ({ label: x.label, dir: x.runDir })) });
       log(readFileSync(join(outDir, "qa-report.md"), "utf8").split("\n## Warnings")[0]);
       if (!r.pass) throw new CliError(`QA failed: see ${join(outDir, "qa-report.md")}`);

@@ -20,6 +20,8 @@ import { parseRegex } from "./selectors.mjs";
 
 export const BUFFER_S = 0.4;
 export const LEAD_S = 0.3;
+/** After its action, a step's result stays on screen at least this long (`settle_s` per step; final review I8). */
+export const SETTLE_S = 1.0;
 
 /** The timing rule: narration + 0.4 s, or `hold_min_s` when that is longer. */
 export function floorFor(step, narration_s) {
@@ -63,7 +65,8 @@ export async function runSteps({ spec, timing, drivers, vars, clock = realClock,
       vars[name] = m[1] ?? m[0];
     }
     const acted = clock.now() - start;
-    if (floor > acted) await clock.sleep((floor - acted) * 1000);
+    const hold = Math.max(floor - acted, step.settle_s ?? SETTLE_S);
+    if (hold > 0) await clock.sleep(hold * 1000);
     const end = clock.now();
     steps.push({ key, caption: step.caption, driver: step.use ?? spec.type, start_s: +(start - t0).toFixed(3), end_s: +(end - t0).toFixed(3), narration_s, floor_s: floor, action_s: +acted.toFixed(3), text });
     log(`${key} action ${acted.toFixed(2)} s, floor ${floor.toFixed(2)} s`);

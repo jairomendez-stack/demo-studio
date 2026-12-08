@@ -25,11 +25,11 @@ export async function render(runDir, ctx, { log = console.log } = {}) {
   const film = join(runDir, "film"), out = join(runDir, "video.mp4");
   rmSync(out, { force: true });
   const env = { ...ctx.env, HOME: join(ctx.dirs.workDir, "home") };
-  const lintCmd = pinned(toolPath("hyperframes"), ["lint", "--json", film], ctx.config.cpu);
+  const lintCmd = pinned(toolPath("hyperframes"), ["lint", "--json", film], ctx.config.cpu, ctx.env);
   const lint = JSON.parse((await run(...lintCmd, { env, cwd: film })).stdout.replace(/^[^{]*/, ""));
   if (lint.errorCount) throw new Error(`hyperframes lint found ${lint.errorCount} error(s):\n  ${lint.findings.filter((f) => f.severity === "error").map((f) => `${f.code}: ${f.message}`).join("\n  ")}`);
   const workers = String(Math.max(1, Math.min(6, Math.floor((ctx.config.cpu.cores === "all" ? 16 : ctx.config.cpu.cores) / 2))));
-  const [cmd, args] = pinned(toolPath("hyperframes"), ["render", film, "--strict", "--workers", workers, "--quiet", "--no-wait", "-o", out], ctx.config.cpu);
+  const [cmd, args] = pinned(toolPath("hyperframes"), ["render", film, "--strict", "--workers", workers, "--quiet", "--no-wait", "-o", out], ctx.config.cpu, ctx.env);
   const t = Date.now();
   await run(cmd, args, { env: { ...env, HYPERFRAMES_RENDER_LOCK: "off" }, cwd: film });
   log(`render: ${out} in ${((Date.now() - t) / 1000).toFixed(0)} s`);

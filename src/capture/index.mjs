@@ -55,7 +55,7 @@ export function mergeFrames(sources, segments) {
 }
 
 /** Record `[{spec, runDir}]` in order. Returns `{vars}`. Throws the first step failure, after cleanup. */
-export async function capture(runs, ctx, { log = (l) => console.log(l) } = {}) {
+export async function capture(runs, ctx, { log = (l) => console.log(l), onPty } = {}) {
   const { config } = ctx;
   checkGate(config);
   const all = new Set(runs.flatMap((r) => [...needs(r.spec)]));
@@ -67,12 +67,27 @@ export async function capture(runs, ctx, { log = (l) => console.log(l) } = {}) {
   const openTerminal = async () => {
     if (drivers.terminal) return drivers.terminal;
     pty = await startPty(ctx);
+    onPty?.(pty);
     pages.terminal = await context.newPage();
     drivers.terminal = await terminalDriver(pages.terminal, pty);
     return drivers.terminal;
   };
-  const context = await newRecordingContext(browser, config, loginCfg.method === "storage_state" ? { storageState: resolve(config._dir, loginCfg.storage_state) } : {});
+  // Ctrl+C or a kill: run cleanup, kill the shell's session and close the browser before exiting (final review I3;
+  // design §5.4, §5.5). Without this, Node exits at once and no finally block runs.
+  let stopping = false;
+  const onSignal = async () => {
+    if (stopping) return; stopping = true;
+    log("interrupted: cleaning up");
+    const t = setTimeout(() => process.exit(130), 60000); t.unref();
+    for (const r of done) await cleanup(r, { ctx, drivers, vars, openTerminal, log }).catch(() => {});
+    await pty?.close().catch(() => {});
+    await browser.close().catch(() => {});
+    process.exit(130);
+  };
+  process.on("SIGINT", onSignal); process.on("SIGTERM", onSignal);
+  let context;
   try {
+    context = await newRecordingContext(browser, config, loginCfg.method === "storage_state" ? { storageState: resolve(config._dir, loginCfg.storage_state) } : {});
     if (all.has("web")) {
       pages.web = await context.newPage();
       await login(pages.web, ctx, runs[0].runDir, { log });
@@ -85,9 +100,12 @@ export async function capture(runs, ctx, { log = (l) => console.log(l) } = {}) {
     }
   } catch (e) { failure = e; }
   finally {
-    for (const run of done) await cleanup(run, { ctx, drivers, vars, openTerminal, log }).catch((e) => log(`cleanup: ${e.message}`));
-    await pty?.close();
-    await browser.close();
+    if (!stopping) {
+      for (const run of done) await cleanup(run, { ctx, drivers, vars, openTerminal, log }).catch((e) => log(`cleanup: ${e.message}`));
+      await pty?.close();
+      await browser.close();
+    }
+    process.removeListener("SIGINT", onSignal); process.removeListener("SIGTERM", onSignal);
   }
   if (failure) throw failure;
   return { vars };
@@ -98,13 +116,15 @@ async function captureOne({ spec, runDir }, { ctx, pages, drivers, vars, log }) 
   if (!existsSync(timingFile)) throw new CliError(`${spec.id}: no timing.json; run the tts stage first`);
   const timing = JSON.parse(readFileSync(timingFile, "utf8"));
   for (const k of spec.inputs ?? []) if (!(k in vars)) throw new CliError(`${spec.id} needs {${k}}, which no earlier spec captured`);
-  for (const f of ["capture.mp4", "capture.json", "text"]) rmSync(join(runDir, f), { recursive: true, force: true });
+  for (const f of ["capture.mp4", "capture.json", "text", "capture"]) rmSync(join(runDir, f), { recursive: true, force: true });
+  // Frames are many small files: keep them on node-local scratch, only capture.mp4 goes to the run dir (final review I11).
+  const framesRoot = join(ctx.dirs.workDir, "frames", `${spec.id}-${process.pid}-${Date.now()}`);
   const size = recordSize(ctx.config);
   const used = [...needs(spec)];
   const recs = {};
   for (const src of used) recs[src] = new Recorder(pages[src], { size });
   const starts = [];
-  for (const src of used) starts.push(await recs[src].start(join(runDir, "capture", `frames-${src}`)));
+  for (const src of used) starts.push(await recs[src].start(join(framesRoot, src)));
   const t0 = Math.min(...starts);
   const switches = [];
   let steps, error;
@@ -128,11 +148,14 @@ async function captureOne({ spec, runDir }, { ctx, pages, drivers, vars, log }) 
   mkdirSync(join(runDir, "text"), { recursive: true });
   for (const s of steps) writeFileSync(join(runDir, "text", `${s.key}.txt`), s.text);
   await framesToVideo({ frames, t0, tEnd }, join(runDir, "capture.mp4"), { size });
+  rmSync(framesRoot, { recursive: true, force: true });
   log(`${spec.id}: captured ${frames.length} frames, ${(tEnd - t0).toFixed(1)} s`);
 }
 
 async function cleanup({ spec, runDir }, { ctx, drivers, vars, openTerminal, log }) {
   const report = [];
+  // A step may have left a command running (a wait that timed out): stop it, or cleanup would be typed into it.
+  if ((spec.cleanup ?? []).length && drivers.terminal) await drivers.terminal.interrupt().catch(() => {});
   for (const action of spec.cleanup ?? []) {
     const [name] = Object.keys(action);
     let filled;

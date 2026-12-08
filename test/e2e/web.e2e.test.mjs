@@ -74,3 +74,9 @@ test("frames are recorded at full resolution (1920 wide), not upscaled", async (
   const r = await run(new URL("../../node_modules/ffprobe-static/bin/linux/x64/ffprobe", import.meta.url).pathname, ["-v", "error", "-show_entries", "stream=width", "-of", "csv=p=0", f]);
   assert.equal(r.stdout.trim(), "1920");
 });
+
+test("I6: a failure after opening the login link never shows the link", async () => {
+  ctx.config.web.login = { method: "link_command", command: [scriptFile("ok2.sh", `echo "${srv.url}/index.html?token=tok-zzz999"`)], then_click: { css: "#no-such-button" } };
+  await assert.rejects(captureWeb(spec(), ctx, runDir("web-i6")), (e) => !e.message.includes("zzz999") && /login/i.test(e.message));
+  ctx.config.web.login = { method: "none" };
+});

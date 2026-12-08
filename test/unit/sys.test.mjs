@@ -52,8 +52,8 @@ test("childEnv redirects caches and HyperFrames, telemetry off", () => {
   const d = resolveDirs({}, { env, exists: cluster });
   const e = childEnv(d, { PATH: "/usr/bin" });
   assert.equal(e.TMPDIR, d.tmpDir);
-  // node-local and private: HyperFrames refuses caches under a group-writable parent (/share scratch is one)
-  assert.equal(e.HYPERFRAMES_CACHE_DIR, `${d.workDir}/hyperframes`);
+  // node-local, private and persistent: HyperFrames refuses caches under a group-writable parent (/share scratch)
+  assert.equal(e.HYPERFRAMES_CACHE_DIR, "/opt/ana/demo-studio/hyperframes");
   assert.equal(e.HYPERFRAMES_NO_TELEMETRY, "1");
   assert.equal(e.HYPERFRAMES_SKIP_SKILLS, "1");
   assert.equal(e.DO_NOT_TRACK, "1");
@@ -85,4 +85,19 @@ test("a failure with empty stderr reports the end of stdout", async () => {
 test("DEMO_STUDIO_WORK_DIR (set by a Slurm job) picks the work dir", () => {
   const d = resolveDirs({}, { env: { ...env, DEMO_STUDIO_WORK_DIR: "/opt/ana/demo-studio_123" }, exists: cluster });
   assert.equal(d.workDir, "/opt/ana/demo-studio_123");
+});
+
+test("C1: HyperFrames uses the browser from the shared install and a persistent node cache, also inside a job", () => {
+  const d = resolveDirs({}, { env: { ...env, DEMO_STUDIO_WORK_DIR: "/opt/ana/demo-studio_77" }, exists: cluster });
+  const e = childEnv(d, { PATH: "/usr/bin" });
+  assert.equal(e.HYPERFRAMES_BROWSER_PATH, `${d.installDir}/browser/chrome-headless-shell`);
+  assert.equal(e.HYPERFRAMES_CACHE_DIR, "/opt/ana/demo-studio/hyperframes");
+});
+
+test("I10: inside a Slurm job nothing is pinned with taskset (Slurm confines the job)", () => {
+  assert.deepEqual(pinned("x", ["a"], { cores: 16, nice: 19 }, { SLURM_JOB_ID: "5" }), ["nice", ["-n", "19", "x", "a"]]);
+});
+
+test("I11: on the cluster without /opt/$USER there is no fallback to $HOME", () => {
+  assert.throws(() => resolveDirs({}, { env, exists: (p) => p === "/share/basingse" }), /\/opt\/ana/);
 });

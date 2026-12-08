@@ -58,3 +58,14 @@ test("a TTS request holds everything the job needs, without the project", async 
   assert.equal(r.voice, "af_bella");
   assert.match(r.master, /alimiter/);
 });
+
+test("I5: a synthesis that fails half-way leaves nothing in the cache", async () => {
+  const { cachedSynth } = await import("../../src/tts/index.mjs");
+  const { mkdirSync, writeFileSync, existsSync } = await import("node:fs");
+  const dir = new URL("../../.superpowers/test-scratch/ttscache/", import.meta.url).pathname; mkdirSync(dir, { recursive: true });
+  const target = `${dir}k.wav`;
+  await assert.rejects(cachedSynth(target, async (out) => { writeFileSync(out, "partial"); throw new Error("killed"); }), /killed/);
+  assert.equal(existsSync(target), false);
+  await cachedSynth(target, async (out) => { writeFileSync(out, "whole"); });
+  assert.equal(existsSync(target), true);
+});

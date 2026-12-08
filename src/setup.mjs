@@ -18,7 +18,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, chmodSync, readFileSync, readdirSync, statSync, rmSync, cpSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { run, toolPath } from "./sys.mjs";
 import { realProbe, findPython } from "./doctor.mjs";
 import { speak, keepModel } from "./tts/kokoro.mjs";
@@ -75,6 +75,23 @@ export function installApp(ctx, say = () => {}) {
   writeFileSync(join(app, ".stamp"), stamp + "\n");
 }
 
+/**
+ * The browser HyperFrames renders with, copied into the shared install so no render ever downloads it (final
+ * review C1: each Slurm job on a fresh node downloaded chrome-headless-shell into its cache).
+ */
+export async function installBrowser(ctx, say = () => {}) {
+  const dest = join(ctx.dirs.installDir, "browser");
+  if (existsSync(join(dest, "chrome-headless-shell"))) return;
+  say("downloading the render browser once (chrome-headless-shell)");
+  const env = { ...ctx.env, HOME: join(ctx.dirs.workDir, "home") };
+  delete env.HYPERFRAMES_BROWSER_PATH;
+  await run(toolPath("hyperframes"), ["browser", "ensure"], { env });
+  const bin = (await run(toolPath("hyperframes"), ["browser", "path"], { env })).stdout.trim().split("\n").find((l) => l.startsWith("/"));
+  if (!bin || !existsSync(bin)) throw new CliError("hyperframes did not report its browser path");
+  rmSync(dest, { recursive: true, force: true });
+  cpSync(dirname(bin), dest, { recursive: true });
+}
+
 export async function setup(ctx) {
   const { dirs, env } = ctx;
   const say = (s) => console.log(`setup: ${s}`);
@@ -102,6 +119,7 @@ export async function setup(ctx) {
   mkdirSync(join(dirs.workDir, "setup"), { recursive: true });
   await speak("Setup check.", { voice: ctx.config.narration.voice, speed: 1 }, join(dirs.workDir, "setup", "check.wav"), ctx);
   keepModel(ctx);
+  await installBrowser(ctx, say);
   installApp(ctx, say);
   say("done; run demo-studio doctor");
 }

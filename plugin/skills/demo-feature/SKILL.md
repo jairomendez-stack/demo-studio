@@ -16,5 +16,5 @@ description: Plan and render a short narrated demo of one feature - of a web app
 3. Never put a secret in a spec: logins come from the config's login method, secrets from `secret_env` names.
 4. Show the narration as a table (caption, narration) and **get it approved** before recording.
    Note anything that will be visible on screen (emails, names) so the person can decide.
-5. `npx demo-studio validate` the spec, then `npx demo-studio run` it. Report the QA result and the path of
+5. `demo-studio validate` the spec, then `demo-studio run` it. Report the QA result and the path of
    `video.mp4`; if a step fails, fix the spec (selectors, waits) and ask again if the narration changes.

@@ -43,6 +43,7 @@ export function realProbe(ctx) {
     ffmpegEncoders: async () => (await run(toolPath("ffmpeg"), ["-hide_banner", "-encoders"]).catch(() => ({ stdout: "" }))).stdout,
     nodePty: async () => { try { await import("node-pty"); return true; } catch { return false; } },
     asset: (name) => existsSync(join(ctx.dirs.installDir, "assets", name)),
+    browser: () => existsSync(join(ctx.dirs.installDir, "browser", "chrome-headless-shell")),
     writable: (d) => { try { accessSync(d, constants.W_OK); return true; } catch { return false; } },
   };
 }
@@ -72,6 +73,7 @@ export async function doctor(ctx, probe = realProbe(ctx)) {
   add("ffmpeg", /libx264/.test(enc) && /\baac\b/.test(enc), "needs libx264 and aac encoders", "npm ci (ffmpeg-static) and approve its install script");
   add("node-pty", await probe.nodePty(), "terminal demos", "npm ci with the node-pty install script approved, or a C++ toolchain to build it");
   add("gsap", probe.asset("gsap.min.js"), "render page animation library", "run demo-studio setup");
+  add("render browser", probe.browser(), join(dirs.installDir, "browser"), "run demo-studio setup (installs it once, so renders never download it)");
   add("install dir", probe.writable(dirs.installDir) && (!dirs.cluster || dirs.installDir.startsWith("/share/")),
     dirs.installDir, dirs.cluster ? "on the cluster the install must be on /share so Slurm jobs see it (install_dir)" : "make install_dir writable");
   const noTmp = ![dirs.workDir, dirs.tmpDir, dirs.installDir, dirs.runsDir].some((d) => d.startsWith("/tmp"));

@@ -23,6 +23,8 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { loadDeck, brandVars } from "../slides/index.mjs";
 import { checkSpec, loadSpec, specRelative } from "../spec/load.mjs";
 import { cueTweens, RUNTIME } from "./cues.mjs";
@@ -122,7 +124,13 @@ export function buildFilm(spec, runDir, ctx) {
         bt += seg.duration_s + GAP;
       });
       const end = bt - GAP + PAD;
-      const html = deck.slides.find((s) => s.id === sec.slide).html.replace(/<\/section>\s*$/, `${extras.join("\n")}\n</section>`);
+      // HyperFrames serves the film over http, where Chrome refuses file:// images: copy each into media/ (I12).
+      const html = deck.slides.find((s) => s.id === sec.slide).html
+        .replace(/(src|href)="(file:\/\/[^"]+)"/g, (_, attr, url) => {
+          const f = fileURLToPath(url);
+          return `${attr}="${film.put(f, `${createHash("sha256").update(f).digest("hex").slice(0, 12)}-${basename(f)}`)}"`;
+        })
+        .replace(/<\/section>\s*$/, `${extras.join("\n")}\n</section>`);
       film.clips.push(`<div id="fx-w-${sec.slide}" class="clip fx-slide" data-start="${r3(start)}" data-duration="${r3(end - start + XF_S)}" style="z-index:${film.z++}"><div id="fx-cam-${sec.slide}" class="fx-cam">\n${html}\n</div></div>`);
       if (start > 0) film.tl.push(`tl.fromTo("#fx-w-${sec.slide}", {opacity: 0}, {opacity: 1, duration: ${XF_S}, ease: "power1.inOut"}, ${r3(start)});`);
       if (sec.drift) film.tl.push(`tl.fromTo("#fx-cam-${sec.slide}", {scale: 1}, {scale: 1.03, duration: ${r3(end - start)}, ease: "none"}, ${r3(start)});`);

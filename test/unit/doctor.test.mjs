@@ -26,6 +26,7 @@ const good = {
   ffmpegEncoders: async () => "libx264 ... aac ...",
   nodePty: async () => true,
   asset: () => true,
+  browser: () => true,
   writable: () => true,
 };
 const ctx = { dirs, config: {} };

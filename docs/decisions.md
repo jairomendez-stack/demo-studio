@@ -49,3 +49,9 @@ Verified 2026-12-08: `doctor --slurm` all ok on katara; a render job on pakku (1
 ## D10. Slurm partition `auto` (2026-12-08)
 Raw `sbatch` is never rerouted, and `batch` refuses contractor groups. `auto` follows the EDA wrappers'
 routing from `id -Gn`: `niobium` members get `batch`, contractor groups `batch-contr`.
+
+## D11. Fixes from the first full review (2026-12-08)
+Renders use the browser installed by `setup` (never a per-run download) and a persistent node-local cache;
+terminal waits look only at output after the command line; cleanup stops a hung command first; Ctrl+C runs
+cleanup and kills the shell; run dirs are per project; frames stay on node-local scratch; slide images are
+copied into the film; each step's result stays at least 1 s (`settle_s`); no `npx`.

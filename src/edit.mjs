@@ -68,7 +68,7 @@ export async function edit(spec, runDir, ctx) {
   // tpad needs a constant frame rate, so it comes after fps (before it, the hold is silently dropped).
   const parts = segments.map((g, i) => `[0:v]trim=start=${g.from}:end=${g.to},setpts=(PTS-STARTPTS)/${g.factor},fps=30${g.pad > 0 ? `,tpad=stop_mode=clone:stop_duration=${g.pad.toFixed(3)}` : ""}[v${i}]`);
   const graph = `${parts.join(";")};${segments.map((_, i) => `[v${i}]`).join("")}concat=n=${segments.length}:v=1:a=0,format=yuv420p[out]`;
-  const [cmd, args] = pinned(toolPath("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-filter_complex", graph, "-map", "[out]", "-c:v", "libx264", "-crf", "16", "-preset", "medium", out], ctx.config.cpu);
+  const [cmd, args] = pinned(toolPath("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-filter_complex", graph, "-map", "[out]", "-c:v", "libx264", "-crf", "16", "-preset", "medium", out], ctx.config.cpu, ctx.env);
   await run(cmd, args);
   const steps = cap.steps.map((s) => ({ ...s, start_s: remap(s.start_s), end_s: remap(s.end_s) }));
   for (const s of steps) if (s.end_s - s.start_s + 1e-3 < s.floor_s) throw new Error(`timing rule broken after edit: ${s.key}`);

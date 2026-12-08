@@ -75,3 +75,10 @@ test("frames are recorded at full resolution (1920 wide), not upscaled", async (
   const r = await run(new URL("../../node_modules/ffprobe-static/bin/linux/x64/ffprobe", import.meta.url).pathname, ["-v", "error", "-show_entries", "stream=width", "-of", "csv=p=0", f]);
   assert.equal(r.stdout.trim(), "1920");
 });
+
+test("I1: wait_for ignores the typed command line and earlier output", async () => {
+  const { steps } = await captureTerminal(spec([
+    { caption: "wait", narration: "Wait.", actions: [{ run: "sleep 3 && echo FINISHED" }, { wait_for: { text: "FINISHED", timeout_s: 15 } }] },
+  ]), ctx, dir("term-i1"));
+  assert.ok(steps[0].action_s >= 3, `matched after ${steps[0].action_s} s, before the command finished`);
+});

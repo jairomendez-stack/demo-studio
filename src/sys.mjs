@@ -40,9 +40,13 @@ export function resolveDirs(config = {}, { env = process.env, exists = existsSyn
   const xdgCache = () => env.XDG_CACHE_HOME ?? join(env.HOME, ".cache");
   const installDir = config.install_dir ?? (cluster ? `${share}/install` : join(xdgData(), "demo-studio"));
   const runsDir = config.runs_dir ?? (cluster ? `${share}/runs` : join(xdgCache(), "demo-studio", "runs"));
-  // A Slurm job sets DEMO_STUDIO_WORK_DIR to its own /opt/$USER/demo-studio_<jobid> (exec/slurm.mjs).
-  const workDir = config.work_dir ?? env.DEMO_STUDIO_WORK_DIR ?? (exists(optDir) ? join(optDir, "demo-studio") : join(xdgCache(), "demo-studio"));
-  return { installDir, runsDir, workDir, tmpDir: join(workDir, "tmp"), cluster };
+  // A Slurm job sets DEMO_STUDIO_WORK_DIR to its own /opt/$USER/demo-studio_<jobid> (exec/slurm.mjs), which the
+  // Epilog wipes; caches that should outlive one job (the voice model) live in the persistent cacheDir.
+  const persistent = exists(optDir) ? join(optDir, "demo-studio") : null;
+  if (cluster && !persistent && !config.work_dir && !env.DEMO_STUDIO_WORK_DIR)
+    throw new CliError(`${optDir} does not exist on this host; create it (node-local scratch) or set work_dir: nothing heavy goes under $HOME on the cluster`);
+  const workDir = config.work_dir ?? env.DEMO_STUDIO_WORK_DIR ?? persistent ?? join(xdgCache(), "demo-studio");
+  return { installDir, runsDir, workDir, cacheDir: config.work_dir ?? persistent ?? workDir, tmpDir: join(workDir, "tmp"), cluster };
 }
 
 /**
@@ -52,7 +56,7 @@ export function resolveDirs(config = {}, { env = process.env, exists = existsSyn
 export function childEnv(dirs, base = process.env, extra = {}) {
   // Node-local and private: HyperFrames refuses a cache under a group-writable parent, and the cluster's
   // /share/basingse/scratch/$USER is one. The Kokoro model is seeded from the shared install (tts/kokoro.mjs).
-  const hf = join(dirs.workDir, "hyperframes");
+  const hf = join(dirs.cacheDir ?? dirs.workDir, "hyperframes");
   return {
     ...base,
     TMPDIR: dirs.tmpDir,
@@ -63,6 +67,9 @@ export function childEnv(dirs, base = process.env, extra = {}) {
     HYPERFRAMES_CACHE_DIR: hf,
     HYPERFRAMES_CONFIG_DIR: join(dirs.workDir, "hyperframes-config"),
     HYPERFRAMES_PYTHON: join(dirs.installDir, "venv", "bin", "python"),
+    // The browser HyperFrames renders with, installed once by setup: without it every render (every Slurm job on a
+    // fresh node) downloads chrome-headless-shell (final review C1).
+    HYPERFRAMES_BROWSER_PATH: join(dirs.installDir, "browser", "chrome-headless-shell"),
     HYPERFRAMES_NO_TELEMETRY: "1",
     HYPERFRAMES_NO_UPDATE_CHECK: "1",
     HYPERFRAMES_SKIP_SKILLS: "1",
@@ -74,10 +81,13 @@ export function childEnv(dirs, base = process.env, extra = {}) {
   };
 }
 
-/** Wrap a command in `taskset -c 0-<cores-1>` and `nice -n <nice>`; `cores: "all"` keeps only nice. */
-export function pinned(cmd, args, { cores = 16, nice = 19 } = {}) {
+/**
+ * Wrap a command in `taskset -c 0-<cores-1>` and `nice -n <nice>`; `cores: "all"` keeps only nice. Inside a
+ * Slurm job only nice: Slurm already confines the job, and its CPUs need not include 0..N (final review I10).
+ */
+export function pinned(cmd, args, { cores = 16, nice = 19 } = {}, env = process.env) {
   const niced = ["-n", String(nice), cmd, ...args];
-  return cores === "all" ? ["nice", niced] : ["taskset", ["-c", `0-${cores - 1}`, "nice", ...niced]];
+  return cores === "all" || env.SLURM_JOB_ID ? ["nice", niced] : ["taskset", ["-c", `0-${cores - 1}`, "nice", ...niced]];
 }
 
 /**

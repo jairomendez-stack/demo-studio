@@ -40,15 +40,26 @@ export async function terminalDriver(page, pty) {
   await page.goto(pty.url);
   await page.evaluate(() => window.__ds.ready);
   let exitIndex = 0; // index into the exit-code list where the last `run` started
+  let from = 0; // wait_for/expect look only at text after the last `run`'s command line (final review I1)
   const text = () => page.evaluate(() => window.__ds.text());
+  const output = async () => {
+    const t = await text();
+    if (!from) return t;
+    const nl = t.indexOf("\n", from);
+    return nl < 0 ? "" : t.slice(nl + 1);
+  };
   const typeText = async (s, delay) => { for (const ch of s) { await page.evaluate((c) => window.__ds.send(c), ch); await sleep(delay); } };
   const waitFor = async (sel, timeoutMs) => {
     const m = matcher(sel); const end = Date.now() + timeoutMs;
-    while (Date.now() < end) { if (m.test(await text())) return; await sleep(100); }
+    while (Date.now() < end) { if (m.test(await output())) return; await sleep(100); }
     throw new Error(`waited ${timeoutMs / 1000} s for ${m.what} in the terminal`);
   };
   const ACT = {
-    run: async (cmd) => { exitIndex = (await page.evaluate(() => window.__ds.exits())).length; await typeText(cmd, 35); await page.evaluate(() => window.__ds.send("\r")); },
+    run: async (cmd) => {
+      exitIndex = (await page.evaluate(() => window.__ds.exits())).length;
+      from = (await text()).length; // the prompt line; the command is typed on it
+      await typeText(cmd, 35); await page.evaluate(() => window.__ds.send("\r"));
+    },
     type: async ({ text: s, delay_ms = 35 }) => typeText(s, delay_ms),
     key: async (name) => page.evaluate((k) => window.__ds.send(k), keyCode(name)),
     wait_for: async ({ timeout_s = 600, ...sel }) => waitFor(sel, timeout_s * 1000),
@@ -69,6 +80,15 @@ export async function terminalDriver(page, pty) {
   };
   return {
     page,
+    /** Stop whatever runs in the foreground (Ctrl+C) and wait for the prompt, e.g. before cleanup (final review I2). */
+    async interrupt() {
+      for (let i = 0; i < 3; i++) {
+        const n = (await page.evaluate(() => window.__ds.exits())).length;
+        await page.evaluate(() => window.__ds.send("\x03"));
+        const end = Date.now() + 3000;
+        while (Date.now() < end) { if ((await page.evaluate(() => window.__ds.exits())).length > n) return; await sleep(100); }
+      }
+    },
     async act(action) {
       const [name, arg] = Object.entries(action)[0];
       if (!ACT[name]) throw new Error(`"${name}" is not a terminal action`);

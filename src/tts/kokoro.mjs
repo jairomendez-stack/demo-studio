@@ -50,7 +50,7 @@ export async function speak(text, { voice, speed }, out, ctx) {
   seedModel(ctx);
   const textFile = `${out}.txt`;
   writeFileSync(textFile, text);
-  const [cmd, args] = pinned(toolPath("hyperframes"), ["tts", "--text-file", textFile, "--voice", voice, "--speed", String(speed), "-o", out, "--json"], ctx.config.cpu);
+  const [cmd, args] = pinned(toolPath("hyperframes"), ["tts", "--text-file", textFile, "--voice", voice, "--speed", String(speed), "-o", out, "--json"], ctx.config.cpu, ctx.env);
   await run(cmd, args, { env: { ...ctx.env, HOME: join(ctx.dirs.workDir, "home") } });
 }
 

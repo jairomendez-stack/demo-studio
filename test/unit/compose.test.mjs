@@ -75,3 +75,15 @@ test("a presentation whose beats drift from the approved base is refused", () =>
     sections: [{ slide: "s", content: { layout: "statement", statement: "x" }, beats: [{ say: "Other words." }] }] };
   assert.throws(() => buildFilm(spec, join(ROOT, "pres"), ctx), /approved/);
 });
+
+test("I12: slide images are copied into the film, never referenced as file:// URLs", () => {
+  const dir = join(ROOT, "img"); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  const png = join(dir, "pic.png"); writeFileSync(png, "png");
+  writeFileSync(join(dir, "timing.json"), JSON.stringify({ segments: [{ key: "slide-p-b01", audio: png, duration_s: 1 }] }));
+  const spec = { id: "pi", type: "presentation", title: "t", deck: { adapter: "generated" }, narration: ctx.config.narration, _path: join(dir, "spec.yaml"),
+    sections: [{ slide: "p", narration: "x", content: { layout: "image", image: "pic.png", title: "A picture" } }] };
+  const { dir: film } = buildFilm(spec, dir, ctx);
+  const html = readFileSync(join(film, "index.html"), "utf8");
+  assert.ok(!html.includes("file://"), "no file:// URL");
+  assert.match(html, /<img src="media\/[^"]+\.png"/);
+});

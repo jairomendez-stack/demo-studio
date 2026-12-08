@@ -73,3 +73,39 @@ test("a second spec uses the first spec's captured value", async () => {
   assert.equal(vars.item_id, "42");
   assert.ok(existsSync(join(b.runDir, "capture.mp4")));
 });
+
+test("I11: frames are kept off the run dir (node-local work dir), only capture.mp4 lands there", async () => {
+  const r = await prepared(mk("frames", "terminal", [{ caption: "a", narration: "A.", action: { run: "true" } }]));
+  await capture([r], ctx, { log: () => {} });
+  assert.ok(existsSync(join(r.runDir, "capture.mp4")));
+  assert.ok(!existsSync(join(r.runDir, "capture")), "no frames folder in the run dir");
+});
+
+test("I2: after a hung command, cleanup still runs, quickly", async () => {
+  const r = await prepared(mk("hang", "terminal", [
+    { caption: "hang", narration: "Hang.", actions: [{ run: "sleep 600" }, { wait_for: { text: "never", timeout_s: 2 } }] },
+  ], { cleanup: [{ run: "touch cleaned-after-hang" }] }));
+  const t = Date.now();
+  await assert.rejects(capture([r], ctx, { log: () => {} }), /never/);
+  assert.ok(existsSync(join(scratch, "cleaned-after-hang")), "cleanup ran");
+  assert.ok(Date.now() - t < 40000, `took ${(Date.now() - t) / 1000} s`);
+});
+
+test("I3: Ctrl+C during capture runs cleanup and kills the shell", async () => {
+  const { spawn } = await import("node:child_process");
+  const r = await prepared(mk("sigint", "terminal", [
+    { caption: "long", narration: "Long.", actions: [{ run: "sleep 600" }, { wait_for: { text: "never", timeout_s: 120 } }] },
+  ], { cleanup: [{ run: "touch cleaned-after-sigint" }] }));
+  const pidFile = join(r.runDir, "pty.pid");
+  rmSync(pidFile, { force: true });
+  const child = spawn(process.execPath, [new URL("../helpers/sigint-capture.mjs", import.meta.url).pathname, JSON.stringify({ project: EX, spec: r.spec, runDir: r.runDir, cwd: scratch, base: srv.url, pidFile })], { stdio: "ignore" });
+  for (let i = 0; i < 100 && !existsSync(pidFile); i++) await new Promise((ok) => setTimeout(ok, 200));
+  await new Promise((ok) => setTimeout(ok, 3000));
+  child.kill("SIGINT");
+  const code = await new Promise((ok) => child.on("exit", (c) => ok(c)));
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
+  assert.equal(code, 130);
+  assert.ok(existsSync(join(scratch, "cleaned-after-sigint")), "cleanup ran");
+  assert.equal(alive(pid), false, "the shell is gone");
+});

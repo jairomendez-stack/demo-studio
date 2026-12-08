@@ -29,7 +29,10 @@ import { join } from "node:path";
 export async function launchBrowser(ctx) {
   const home = join(ctx.dirs.workDir, "home");
   mkdirSync(home, { recursive: true }); mkdirSync(ctx.dirs.tmpDir, { recursive: true });
-  return chromium.launch({ channel: "chrome", headless: true, env: { ...ctx.env, HOME: home, TMPDIR: ctx.dirs.tmpDir, XDG_CONFIG_HOME: join(home, ".config") } });
+  // Playwright closes the browser on SIGINT/SIGTERM by default; capture's own handler runs cleanup first and then
+  // closes it (final review I3), so Playwright must leave the signals alone.
+  return chromium.launch({ channel: "chrome", headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
+    env: { ...ctx.env, HOME: home, TMPDIR: ctx.dirs.tmpDir, XDG_CONFIG_HOME: join(home, ".config") } });
 }
 
 /** The video size for a config's viewport: width and height times `scale`. */

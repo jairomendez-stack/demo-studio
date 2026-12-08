@@ -13,11 +13,9 @@
 
 /**
  * Web login methods (design §5.3), before recording starts and never on camera. A login link or a password is
- * a secret: it is read from a command's output or an environment variable, written only to a mode-600 file
- * that is deleted after use, and kept out of every error and log (Playwright errors quote URLs).
+ * a secret: it is read from a command's output or an environment variable, kept in memory only, and out of
+ * every error and log (Playwright errors quote URLs).
  */
-import { writeFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import { run } from "../sys.mjs";
 import { urlAllowed } from "../config.mjs";
 import { CliError } from "../cli.mjs";
@@ -34,14 +32,14 @@ export async function login(page, ctx, runDir, { log = () => {} } = {}) {
     const r = await run(cmd, args, { env: ctx.env, cwd: config._dir, secret: true });
     const link = r.stdout.split("\n").map((s) => s.trim()).find(Boolean)?.replace("//localhost", "//127.0.0.1");
     if (!link) throw new CliError(`${cmd} printed no login link`);
-    const file = join(runDir, ".login-link");
-    writeFileSync(file, link, { mode: 0o600 });
+    // The link lives only in memory. Every error after this point is replaced: Playwright's messages and logs
+    // can quote the page URL, which here carries the one-time token (final review I6).
+    if (!urlAllowed(config, link)) throw new CliError("the login link is outside web.allowed_urls (link withheld)", 3);
+    try { await page.goto(link, { waitUntil: "networkidle" }); } catch { throw new CliError("login: could not open the login link (link withheld)"); }
     try {
-      if (!urlAllowed(config, link)) throw new CliError("the login link is outside web.allowed_urls (link withheld)", 3);
-      try { await page.goto(link, { waitUntil: "networkidle" }); } catch { throw new CliError("could not open the login link (link withheld)"); }
-      if (l.then_click) await locate(page, l.then_click).click();
+      if (l.then_click) await locate(page, l.then_click).click({ timeout: 15000 });
       await page.waitForLoadState("networkidle");
-    } finally { rmSync(file, { force: true }); }
+    } catch { throw new CliError("login: the step after opening the login link failed (then_click or page load; link withheld)"); }
     log("login: done");
     return;
   }

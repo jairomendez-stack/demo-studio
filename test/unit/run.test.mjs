@@ -57,9 +57,33 @@ test("clean removes the run dir and, with --all, caches, never the install dir",
   const { clean } = await import("../../src/clean.mjs");
   const root = join(SCRATCH, "clean"); rmSync(root, { recursive: true, force: true });
   const dirs = { runsDir: join(root, "runs"), workDir: join(root, "work"), installDir: join(root, "install") };
-  for (const d of [join(dirs.runsDir, "s1"), join(dirs.runsDir, "s2"), join(dirs.workDir, "cache"), dirs.installDir]) mkdirSync(d, { recursive: true });
-  clean({ id: "s1" }, { dirs });
-  assert.deepEqual([existsSync(join(dirs.runsDir, "s1")), existsSync(join(dirs.runsDir, "s2")), existsSync(join(dirs.workDir, "cache"))], [false, true, true]);
-  clean({ id: "s2" }, { dirs }, { all: true });
+  const { runDirFor } = await import("../../src/run.mjs");
+  const ctx = { dirs }, s1 = runDirFor(ctx, { id: "s1" }, root), s2 = runDirFor(ctx, { id: "s2" }, root);
+  for (const d of [s1, s2, join(dirs.workDir, "cache"), dirs.installDir]) mkdirSync(d, { recursive: true });
+  clean({ id: "s1" }, ctx, { project: root });
+  assert.deepEqual([existsSync(s1), existsSync(s2), existsSync(join(dirs.workDir, "cache"))], [false, true, true]);
+  clean({ id: "s2" }, ctx, { all: true, project: root });
   assert.deepEqual([existsSync(join(dirs.workDir, "cache")), existsSync(dirs.installDir)], [false, true]);
+});
+
+test("I4: the edit stage owns edited.mp4, edited.json and still.jpg", async () => {
+  const { STAGE_OUTPUTS } = await import("../../src/run.mjs");
+  assert.deepEqual(STAGE_OUTPUTS.edit, ["edited.mp4", "edited.json", "still.jpg"]);
+});
+
+test("I4: QA starts from an empty out dir and needs a fresh video in the run dir", async () => {
+  const { prepareOut } = await import("../../src/run.mjs");
+  const runDir = join(SCRATCH, "q-run"), outDir = join(SCRATCH, "q-out");
+  for (const d of [runDir, outDir]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); }
+  for (const f of ["video.mp4", "qa-report.md", "meta.json", "slides.pdf"]) writeFileSync(join(outDir, f), "old");
+  assert.throws(() => prepareOut(runDir, outDir), /video\.mp4/);
+  assert.deepEqual(["video.mp4", "qa-report.md", "meta.json", "slides.pdf"].map((f) => existsSync(join(outDir, f))), [false, false, false, false]);
+});
+
+test("I7: run dirs are per project, so two projects with the same spec id never share one", async () => {
+  const { runDirFor } = await import("../../src/run.mjs");
+  const ctx = { dirs: { runsDir: "/share/r" } };
+  const a = runDirFor(ctx, { id: "add-item" }, "/home/a/proj"), b = runDirFor(ctx, { id: "add-item" }, "/home/b/proj");
+  assert.notEqual(a, b);
+  assert.match(a, /^\/share\/r\/add-item-[0-9a-f]{8}$/);
 });

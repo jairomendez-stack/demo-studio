@@ -16,4 +16,4 @@ description: Plan and render a narrated presentation with Demo Studio - slides g
 4. Never put a secret in a spec or on a slide.
 5. Show the narration slide by slide and **get it approved**. Once approved, keep it as the `base` spec so
    later motion edits cannot change the words.
-6. `npx demo-studio validate`, then `npx demo-studio run`. Report QA, `video.mp4` and `slides.pdf`.
+6. `demo-studio validate`, then `demo-studio run`. Report QA, `video.mp4` and `slides.pdf`.

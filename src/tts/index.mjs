@@ -16,7 +16,7 @@
  * ffprobe, cached by (text, voice, speed, model) so an unchanged line is never re-synthesised and a re-run is
  * byte-identical (proven in the spike). Writes `<runDir>/tts/<key>.wav` and `<runDir>/timing.json`.
  */
-import { copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, rmSync, writeFileSync, renameSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { segments } from "../spec/load.mjs";
@@ -28,6 +28,17 @@ import { CliError } from "../cli.mjs";
 /** sha256 of the inputs that decide the audio, 16 hex characters. */
 export function cacheKey(text, voice, speed, model) {
   return createHash("sha256").update(JSON.stringify([text, voice, speed, model])).digest("hex").slice(0, 16);
+}
+
+/**
+ * Fill a cache file atomically: `synth` writes a temporary file that is renamed into place only when complete,
+ * so a killed job never leaves a truncated WAV that every later run would reuse (final review I5).
+ */
+export async function cachedSynth(target, synth) {
+  if (existsSync(target)) return target;
+  const tmp = `${target}.tmp.${process.pid}.wav`;
+  try { await synth(tmp); renameSync(tmp, target); } finally { rmSync(tmp, { force: true }); }
+  return target;
 }
 
 /** Everything the narration stage needs, without the project: a Slurm job reads it from the run dir. */
@@ -54,7 +65,7 @@ export async function runTts(req, runDir, ctx) {
   const timing = { voice, speed, model: MODEL, master: chain, segments: [] };
   for (const seg of req.segments) {
     const raw = join(cache, `${cacheKey(seg.narration, voice, speed, MODEL)}.wav`);
-    if (!existsSync(raw)) await speak(seg.narration, { voice, speed }, raw, ctx);
+    await cachedSynth(raw, (tmp) => speak(seg.narration, { voice, speed }, tmp, ctx));
     const wav = join(out, `${seg.key}.wav`);
     if (chain) await run(toolPath("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-y", "-i", raw, "-af", chain, "-c:a", "pcm_s16le", wav]);
     else copyFileSync(raw, wav);
