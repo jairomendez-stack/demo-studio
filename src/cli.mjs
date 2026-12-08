@@ -28,7 +28,7 @@ export class CliError extends Error {
 }
 
 /** Modules that add subcommands, in help order. Each exports `register(program)`. */
-const MODULES = [];
+const MODULES = ["./config.mjs"];
 
 /** Build the commander program with every registered subcommand. */
 export async function buildProgram() {
