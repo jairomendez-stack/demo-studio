@@ -69,3 +69,22 @@ npx demo-studio doctor         # every check should say ok
 `/share/basingse/scratch/$USER/demo-studio/install`, which every node sees; the voice model is copied into a
 private node-local cache (`/opt/$USER/demo-studio/hyperframes`) the first time a node needs it, because
 HyperFrames refuses caches under folders other users can write to.
+
+## Web demos
+
+A `type: web` spec drives Chrome with Playwright at `web.viewport` (default 1280x720 at scale 1.5, so the
+video is 1920x1080 with sharp text). Before each click the target gets an outline in the brand accent colour
+(`overlays.highlight_clicks`). Typed fields have spell-check off. Any navigation outside `web.allowed_urls`
+(default: `web.base_url` and below) is blocked and fails the step. Example: `examples/web-fixture`.
+
+## Login
+
+`web.login.method`, done before recording starts:
+
+- `none`.
+- `link_command`: a command (run in the project folder) prints a one-time login URL on its first line; it is
+  written to a mode-600 file, opened, and deleted. Its output never appears in errors or logs.
+  `then_click` clicks a button after opening the link.
+- `form`: `form: {url, fields: {"<label>": "<ENV_VAR>"}, submit: <selector>}`; values come from environment
+  variables only.
+- `storage_state`: a Playwright storage-state file (cookies) made beforehand.

@@ -1,0 +1,21 @@
+/*
+ * Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+ *
+ * The contents of this file and all related materials provided herein (the "Product")
+ * may not be used except pursuant to a separate written agreement signed by a duly
+ * authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+ *
+ * Without limiting the foregoing, you may not, at any time or for any reason,
+ * directly or indirectly, in whole or in part: (i) copy, modify, or create
+ * derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+ * assign, distribute, publish, transfer, or otherwise make available the Product;
+ * (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+ * or (iv) remove any proprietary notices from the Product.
+ */
+/* The example app for Demo Studio's web demo and its tests. */
+body { margin: 0; font: 18px/1.5 system-ui, sans-serif; background: #F6F5F1; color: #14213D; }
+main { max-width: 720px; margin: 64px auto; padding: 0 24px; }
+form { display: flex; gap: 12px; align-items: center; }
+input { font: inherit; padding: 8px 12px; border: 2px solid #C5CDD8; border-radius: 6px; }
+button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: #2A78D6; color: #fff; }
+li { padding: 8px 0; border-bottom: 1px solid #E9EDF3; }
