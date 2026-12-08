@@ -35,7 +35,8 @@ The schema is `src/spec/spec.schema.json`.
 
 **A step**: `caption`, `narration`, `action` (or `actions`: a list), optional `use: web|terminal` (switch
 driver for this step), `expect` (a selector, or `{text|regex}` in a terminal, that must appear), `capture`
-(`{name: "/regex with (group)/"}`, then `{name}` works in later steps and specs), `hold_min_s`, `edit`.
+(`{name: "/regex with (group)/"}`, then `{name}` works in later steps and specs), `hold_min_s`, `settle_s`
+(how long the result stays after the action finishes; default 1 s), `edit`.
 Each step stays on screen at least as long as its narration plus 0.4 s.
 
 **Web actions**: `goto: "/path"`, `click: <selector>`, `type: {into: <selector>, text, delay_ms}`,
