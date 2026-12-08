@@ -12,20 +12,19 @@
 // or (iv) remove any proprietary notices from the Product.
 
 /** Test harness: record one terminal spec with the production pieces (pty server, terminal driver, recorder). */
-import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startPty } from "../../src/capture/terminal/server.mjs";
 import { terminalDriver } from "../../src/capture/terminal/driver.mjs";
 import { Recorder, framesToVideo } from "../../src/capture/recorder.mjs";
-import { newRecordingContext, recordSize } from "../../src/capture/browser.mjs";
+import { newRecordingContext, recordSize, launchBrowser } from "../../src/capture/browser.mjs";
 import { runSteps } from "../../src/capture/runner.mjs";
 import { synthesize } from "../../src/tts/index.mjs";
 
 export async function captureTerminal(spec, ctx, runDir, { onPty } = {}) {
   mkdirSync(runDir, { recursive: true });
   const timing = await synthesize(spec, runDir, ctx);
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchBrowser(ctx);
   const pty = await startPty(ctx);
   onPty?.(pty);
   try {

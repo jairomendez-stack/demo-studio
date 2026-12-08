@@ -22,12 +22,11 @@
  *   needs a value nobody captured is skipped and reported.
  * Writes per run dir: capture.mp4, capture.json and text/<step>.txt (the page or terminal text of each step).
  */
-import { chromium } from "playwright";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkGate } from "../config.mjs";
 import { CliError } from "../cli.mjs";
-import { newRecordingContext, recordSize } from "./browser.mjs";
+import { newRecordingContext, recordSize, launchBrowser } from "./browser.mjs";
 import { Recorder, framesToVideo } from "./recorder.mjs";
 import { runSteps, fill } from "./runner.mjs";
 import { webDriver } from "./web.mjs";
@@ -61,7 +60,7 @@ export async function capture(runs, ctx, { log = (l) => console.log(l) } = {}) {
   checkGate(config);
   const all = new Set(runs.flatMap((r) => [...needs(r.spec)]));
   const loginCfg = config.web.login ?? { method: "none" };
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchBrowser(ctx);
   const vars = {};
   const done = []; let pty, failure;
   const pages = {}, drivers = {};

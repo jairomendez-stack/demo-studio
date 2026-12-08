@@ -18,6 +18,20 @@
  * the app still sees a 1280-wide layout (`web.viewport`), and every frame is a real 1920x1080 image.
  */
 
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * Start Chrome with HOME and TMPDIR in the work dir: otherwise it writes crash-report settings under
+ * ~/.config/google-chrome and fetcher files under /tmp (found by the examples e2e test, design §7.2).
+ */
+export async function launchBrowser(ctx) {
+  const home = join(ctx.dirs.workDir, "home");
+  mkdirSync(home, { recursive: true }); mkdirSync(ctx.dirs.tmpDir, { recursive: true });
+  return chromium.launch({ channel: "chrome", headless: true, env: { ...ctx.env, HOME: home, TMPDIR: ctx.dirs.tmpDir, XDG_CONFIG_HOME: join(home, ".config") } });
+}
+
 /** The video size for a config's viewport: width and height times `scale`. */
 export function recordSize(config) {
   const v = config.web.viewport;

@@ -1,0 +1,23 @@
+# Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+#
+# The contents of this file and all related materials provided herein (the "Product")
+# may not be used except pursuant to a separate written agreement signed by a duly
+# authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+#
+# Without limiting the foregoing, you may not, at any time or for any reason,
+# directly or indirectly, in whole or in part: (i) copy, modify, or create
+# derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+# assign, distribute, publish, transfer, or otherwise make available the Product;
+# (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+# or (iv) remove any proprietary notices from the Product.
+
+# The example presentation: two generated slides, a web demo (examples/web-fixture served on port 8080) and a
+# terminal demo (examples/terminal-hello). Serve the web app first:  python3 -m http.server 8080 -d examples/web-fixture
+version: 1
+environment: { name: example, kind: testing }
+web:
+  base_url: http://127.0.0.1:8080
+terminal:
+  cwd: ../terminal-hello
+  env: { PS1: "$ " }
+overlays: { badge: "EXAMPLE" }

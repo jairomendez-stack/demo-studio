@@ -168,3 +168,13 @@ edit and slides always run where you start `demo-studio` (capture must reach the
 - `slurm:` in the config sets the envelope: `partition: auto` (`batch`, or `batch-contr` for contractor
   groups), `cpus`, `mem`, `time: {tts, render}`, `extra: ["--constraint=el9"]`.
 - `executor: local` (or `--local`) runs everything here, limited to `cpu.cores` cores at `nice 19`.
+
+## Running a spec
+
+`demo-studio run <spec>` runs every stage: `tts → capture → edit → (slides) → compose → render → qa`.
+`--stage <s>` runs one, `--from <s>` the rest; each stage first removes its own outputs. Outputs go to
+`<project>/.demo-studio/out/<id>/`: `video.mp4`, `slides.pdf` (presentations), `qa-report.md`, `meta.json`
+(spec hash, tool versions, environment, `reproducible`), and `frames/` (one frame per step for review).
+QA fails the run on a wrong format, missing audio, a duration outside the target, a black stretch, a step
+shorter than its narration, or a PDF page count that does not match; silences, loudness and sensitive data
+are warnings. `demo-studio clean <spec> [--all]` removes intermediate files.

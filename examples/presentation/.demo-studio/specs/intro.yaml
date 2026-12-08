@@ -1,0 +1,43 @@
+# Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+#
+# The contents of this file and all related materials provided herein (the "Product")
+# may not be used except pursuant to a separate written agreement signed by a duly
+# authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+#
+# Without limiting the foregoing, you may not, at any time or for any reason,
+# directly or indirectly, in whole or in part: (i) copy, modify, or create
+# derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+# assign, distribute, publish, transfer, or otherwise make available the Product;
+# (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+# or (iv) remove any proprietary notices from the Product.
+
+# Demo Studio, presented by itself: slides that build with the narration, and two live demos.
+id: intro
+type: presentation
+title: "Demo Studio in a minute"
+mode: interleaved
+target_length_min: 1
+deck: { adapter: generated }
+chapters: [{ title: "What", from: cover }, { title: "Demos", from: web }]
+demo_card: { seconds: 1.6, hold_into_demo_s: 1.5, eyebrow: "LIVE DEMO" }
+sections:
+  - slide: cover
+    content: { layout: title, eyebrow: "Demo Studio", title: "Narrated demos from a script", subtitle: "Web apps and terminals, the same way every time" }
+    narration: "Demo Studio turns a short, reviewed script into a narrated video of software being used."
+  - slide: how
+    content: { layout: bullets, title: "How it works", bullets: ["Write a spec: steps, captions, narration", "Narration first, then the recording waits for it", "A render that is the same every time"] }
+    beats:
+      - say: "You write a spec with the steps, a caption and a line of narration for each."
+        do: [{ in: ".bullets li:nth-child(1)", fx: rise }, { focus: ".bullets li:nth-child(1)" }]
+      - say: "The narration is made first, and the recording holds each step until its line is spoken."
+        do: [{ unfocus: ".bullets li:nth-child(1)" }, { in: ".bullets li:nth-child(2)", fx: rise }, { focus: ".bullets li:nth-child(2)" }]
+      - say: "The render is plain code, so the same spec gives the same video."
+        do: [{ unfocus: ".bullets li:nth-child(2)" }, { in: ".bullets li:nth-child(3)", fx: rise }]
+  - slide: web
+    content: { layout: statement, eyebrow: "Web", statement: "A web app, driven like a person would." }
+    narration: "First, a web app."
+    demo: { spec: add-item.yaml, outro: false }
+  - slide: terminal
+    content: { layout: statement, eyebrow: "Terminal", statement: "A real shell, with long waits fast-forwarded." }
+    narration: "And a script in a real terminal."
+    demo: { spec: hello-short.yaml, outro: false }

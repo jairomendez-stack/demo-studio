@@ -15,20 +15,19 @@
  * Test harness: record one web spec with the production pieces (login, web driver, recorder, runner).
  * The capture stage (Task 10) does the same for real runs; this keeps Task 8's tests independent of it.
  */
-import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { webDriver } from "../../src/capture/web.mjs";
 import { login } from "../../src/capture/login.mjs";
 import { Recorder, framesToVideo } from "../../src/capture/recorder.mjs";
-import { newRecordingContext, recordSize } from "../../src/capture/browser.mjs";
+import { newRecordingContext, recordSize, launchBrowser } from "../../src/capture/browser.mjs";
 import { runSteps } from "../../src/capture/runner.mjs";
 import { synthesize } from "../../src/tts/index.mjs";
 
 export async function captureWeb(spec, ctx, runDir, { log = () => {} } = {}) {
   mkdirSync(runDir, { recursive: true });
   const timing = await synthesize(spec, runDir, ctx);
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchBrowser(ctx);
   try {
     const context = await newRecordingContext(browser, ctx.config);
     const page = await context.newPage();

@@ -20,12 +20,12 @@
  * `/_blob/<id>` from `<source>/../blobs/<id>.png`), `html-dir` (<id>.html per slide, optional style.css),
  * `generated` (built-in layouts from each section's `content`).
  */
-import { chromium } from "playwright";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { generatedSlide } from "./generated.mjs";
 import { fetchFonts } from "../setup.mjs";
+import { launchBrowser } from "../capture/browser.mjs";
 
 const VIEWER = readFileSync(new URL("./viewer.css", import.meta.url), "utf8");
 const GENERATED = readFileSync(new URL("../../templates/slides/generated.css", import.meta.url), "utf8");
@@ -99,7 +99,7 @@ export async function renderSlides(deck, runDir, ctx) {
   const out = join(runDir, "slides"); mkdirSync(out, { recursive: true });
   const fonts = await fontCss(deck.families, ctx);
   const head = `<!doctype html><html><head><meta charset="utf-8">${fonts.map((f) => `<link rel="stylesheet" href="${pathToFileURL(f)}">`).join("")}<style>${deck.css}</style></head><body>`;
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchBrowser(ctx);
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     const stills = [];
