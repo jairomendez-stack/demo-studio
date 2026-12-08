@@ -132,3 +132,24 @@ A `type: presentation` spec has `deck` and `sections` (one per slide, in play or
 
 `overrides: {<slide>: {replace: {"old text": "new text"}, append_meta: "text"}}` changes the video's copy
 (each `replace` text must occur exactly once). The same HTML gives the video and `slides.pdf`.
+
+## Presentations: beats and cues
+
+A section's narration can be split into `beats`; each beat's `do` cues fire when that beat starts speaking.
+Selectors are CSS inside the slide (`#<slide>` is added for you).
+
+| Cue | Effect |
+|---|---|
+| `in: <sel>`, `fx: rise\|fade\|pop\|grow\|draw\|ghost`, `stagger: s` | hidden until this beat, then enters (`ghost`: to 30%) |
+| `count: <sel>` | the number counts up from 0 (commas and `%` kept) |
+| `focus` / `unfocus: <sel>` | an accent outline on / off |
+| `pulse: <sel>` | a short accent pulse |
+| `dim` / `undim: <sel>` | fade to 30% / back |
+| `flow: [<a>, <b>]` | an accent dot travels from a to b |
+| `zoom: {to: <sel>, scale}` / `zoom: reset` | camera move on the whole slide |
+| `zoomimg: {sel, at: [x%, y%], scale}` / `{sel, reset: true}` | zoom inside an image's box |
+
+`base: approved.yaml` makes the build refuse beats whose words differ from the approved narration.
+Other presentation keys: `demo: {spec, outro: false, inputs, zooms: [{step, at: [x%, y%], scale, from_s}], still}`
+after a section; `chapters: [{title, from: <slide>}]` (progress bar); `demo_card: {seconds, hold_into_demo_s,
+eyebrow}`; `drift: true` (slow push-in) on a section.
