@@ -1,0 +1,29 @@
+/*
+ * Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+ *
+ * The contents of this file and all related materials provided herein (the "Product")
+ * may not be used except pursuant to a separate written agreement signed by a duly
+ * authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+ *
+ * Without limiting the foregoing, you may not, at any time or for any reason,
+ * directly or indirectly, in whole or in part: (i) copy, modify, or create
+ * derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+ * assign, distribute, publish, transfer, or otherwise make available the Product;
+ * (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+ * or (iv) remove any proprietary notices from the Product.
+ */
+/* What the Claude Slides viewer adds on top of a deck's CSS (proven in the spike): a fixed 1920x1080 canvas,
+   speaker notes hidden, the finished state of every slide (animations off; motion comes from cues), and the
+   x-shape arrows a plain browser does not draw. */
+html, body { margin: 0; }
+section { width: 1920px; height: 1080px; overflow: hidden; position: relative; box-sizing: border-box; page-break-after: always; break-after: page; }
+section aside { display: none !important; }
+section *, section *::before, section *::after { animation: none !important; transition: none !important; }
+section p, section h1, section h2, section h3 { margin: 0; }
+x-shape { display: block; flex: none; }
+x-shape[kind="arrow-down"] { clip-path: polygon(30% 0, 70% 0, 70% 45%, 100% 45%, 50% 100%, 0 45%, 30% 45%); }
+x-shape[kind="arrow-up"] { clip-path: polygon(50% 0, 100% 55%, 70% 55%, 70% 100%, 30% 100%, 30% 55%, 0 55%); }
+x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 55% 30%, 55% 0, 100% 50%, 55% 100%, 55% 70%, 0 70%); }
+x-shape[kind="arrow-left"] { clip-path: polygon(45% 0, 45% 30%, 100% 30%, 100% 70%, 45% 70%, 45% 100%, 0 50%); }
+x-shape[kind="ellipse"] { border-radius: 50%; }
+x-shape[kind="rounded"] { border-radius: 16px; }

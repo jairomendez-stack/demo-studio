@@ -117,3 +117,18 @@ A build, a test run or a simulation can take minutes. Record it in real time and
 The step is squeezed to `fit_s` seconds (or divided by `speedup`); if that is shorter than its narration, the
 last frame is held until the narration ends. The video shows a "⏩ 20 min" label during the fast-forward.
 `wait_for` times out after 10 minutes unless `timeout_s` says otherwise.
+
+## Presentations: decks
+
+A `type: presentation` spec has `deck` and `sections` (one per slide, in play order). Three deck sources:
+
+- `deck: {adapter: generated}`: each section's `content` fills a built-in layout in your brand:
+  `{layout: title, title, subtitle, eyebrow}`, `{layout: bullets, title, bullets: [...]}`,
+  `{layout: statement, statement}`, `{layout: image, title, image: path, caption}`.
+- `deck: {adapter: slides-dir, source: path}`: a Claude Slides deck saved locally (`deck.json`, `deck.css`,
+  `slides/<id>.html`; uploaded images as `../blobs/<id>.png`). Read-only: changes go in `overrides`.
+- `deck: {adapter: html-dir, source: path}`: one `<id>.html` per slide (a 1920x1080 `<section>`), optional
+  `style.css`.
+
+`overrides: {<slide>: {replace: {"old text": "new text"}, append_meta: "text"}}` changes the video's copy
+(each `replace` text must occur exactly once). The same HTML gives the video and `slides.pdf`.
