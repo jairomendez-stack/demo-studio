@@ -19,7 +19,7 @@
  */
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "../sys.mjs";
+import { run as sysRun } from "../sys.mjs";
 import { CliError } from "../cli.mjs";
 
 const q = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
@@ -35,7 +35,7 @@ export function resolvePartition(partition, groups) {
 
 /** The user's groups (`id -Gn`). */
 export async function userGroups() {
-  return (await run("id", ["-Gn"])).stdout.trim().split(/\s+/);
+  return (await sysRun("id", ["-Gn"])).stdout.trim().split(/\s+/);
 }
 
 /** On the cluster the run dir must be on /share: the job may start on any node. */
@@ -69,22 +69,25 @@ export function jobScript({ stage, runDir, slurm, node, cli }) {
 }
 
 /** Submit a script from `runDir` and wait for it. Resolves when the job COMPLETED; throws otherwise. */
-export async function submitAndWait(script, runDir, { log = console.log, label = "job" } = {}) {
+export async function submitAndWait(script, runDir, { log = console.log, label = "job", run = sysRun } = {}) {
   mkdirSync(join(runDir, "jobs"), { recursive: true });
   const file = join(runDir, "jobs", `${label}.sbatch`);
   writeFileSync(file, script, { mode: 0o644 });
   const { stdout } = await run("sbatch", ["--parsable", file], { cwd: runDir });
   const id = stdout.trim().split(";")[0];
   log(`${label}: Slurm job ${id} submitted (log ${join(runDir, "jobs")})`);
-  const cancel = () => { run("scancel", [id]).catch(() => {}); };
-  process.once("SIGINT", cancel);
+  // Ctrl+C or a kill of demo-studio cancels its job; so does a wait that fails (review M7).
+  const cancel = () => run("scancel", [id]).catch(() => {});
+  const onSignal = async () => { await cancel(); process.exit(130); };
+  process.once("SIGINT", onSignal); process.once("SIGTERM", onSignal);
   try {
-    await run("bash", ["-lc", `module load slurm-eda >/dev/null 2>&1; slurm-wait-job ${id}`]).catch(() => {
+    await run("bash", ["-lc", `module load slurm-eda >/dev/null 2>&1; slurm-wait-job ${id}`]).catch(async () => {
+      await cancel();
       const logFile = join(runDir, "jobs", `${label.split("-")[0]}_${id}.log`);
       const tail = existsSync(logFile) ? readFileSync(logFile, "utf8").slice(-800) : "(no log)";
-      throw new CliError(`Slurm job ${id} (${label}) did not complete:\n${tail}`);
+      throw new CliError(`Slurm job ${id} (${label}) did not complete (cancelled if still queued or running):\n${tail}`);
     });
-  } finally { process.removeListener("SIGINT", cancel); }
+  } finally { process.removeListener("SIGINT", onSignal); process.removeListener("SIGTERM", onSignal); }
   log(`${label}: job ${id} completed`);
   return id;
 }

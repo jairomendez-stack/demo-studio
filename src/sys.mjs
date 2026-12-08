@@ -97,12 +97,18 @@ export function pinned(cmd, args, { cores = 16, nice = 19 } = {}, env = process.
 export function run(cmd, args, { env, cwd, secret = false, timeoutMs, input } = {}) {
   return new Promise((resolve, reject) => {
     // stdin is a pipe only when there is input: a child that exits without reading it would raise EPIPE.
-    const child = spawn(cmd, args, { env, cwd, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], timeout: timeoutMs });
+    // With a timeout the child leads its own process group, and the whole group is killed when time is up: killing
+    // only the child would leave grandchildren holding the output pipe open (review M3).
+    const child = spawn(cmd, args, { env, cwd, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], detached: !!timeoutMs });
+    let timedOut = false;
+    const timer = timeoutMs && setTimeout(() => { timedOut = true; try { process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } }, timeoutMs);
     let stdout = "", stderr = "";
     child.stdout.on("data", (d) => { stdout += d; });
     child.stderr.on("data", (d) => { stderr += d; });
     child.on("error", (e) => reject(secret ? new CliError(`${cmd} failed (output withheld)`) : e));
     child.on("close", (code) => {
+      if (timer) clearTimeout(timer);
+      if (timedOut) return reject(new CliError(`${cmd} did not finish within ${timeoutMs / 1000} s${secret ? " (output withheld)" : ""}`));
       if (code === 0) return resolve({ code, stdout, stderr });
       if (secret) return reject(new CliError(`${cmd} failed with exit ${code} (output withheld)`));
       const err = new CliError(`${cmd} ${args.join(" ")} failed with exit ${code}: ${(stderr.trim() || stdout.trim()).slice(-500)}`);

@@ -55,3 +55,11 @@ Renders use the browser installed by `setup` (never a per-run download) and a pe
 terminal waits look only at output after the command line; cleanup stops a hung command first; Ctrl+C runs
 cleanup and kills the shell; run dirs are per project; frames stay on node-local scratch; slide images are
 copied into the film; each step's result stays at least 1 s (`settle_s`); no `npx`.
+
+## D12. Minor review findings fixed (2026-12-08)
+Fast-forwards never slow a step down and `overlay: none` hides the label; captions wrap; login commands time out
+(the whole process group is killed); the URL gate covers popups; a malformed terminal message is ignored;
+`wait_exit` fails at once when the shell's rc replaced the exit-code hook; Slurm: `auto` needs slurm-wait-job, a
+failed wait or a SIGTERM cancels the job; demo specs are validated up front; setup refuses a node-local install
+under Slurm; probe dirs are removed; QA adds `contact.png`, meta adds captured values and the browser version;
+e2e helpers use the real capture stage; an interrupted capture keeps its cleanup report.

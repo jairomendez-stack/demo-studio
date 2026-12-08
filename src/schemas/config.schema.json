@@ -25,7 +25,8 @@
         "command": { "type": "array", "items": { "type": "string" } },
         "then_click": { "type": "object" },
         "form": { "type": "object" },
-        "storage_state": { "type": "string" } } } } },
+        "storage_state": { "type": "string" },
+        "timeout_s": { "type": "number", "exclusiveMinimum": 0 } } } } },
     "terminal": { "type": "object", "additionalProperties": false, "properties": {
       "shell": { "type": "array", "items": { "type": "string" }, "minItems": 1 }, "cwd": { "type": "string" },
       "env": { "type": "object", "additionalProperties": { "type": "string" } },

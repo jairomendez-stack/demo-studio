@@ -90,6 +90,17 @@ async function demoStill(dir) {
   await run(toolPath("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-y", "-ss", (d * 0.6).toFixed(2), "-i", join(dir, "edited.mp4"), "-frames:v", "1", "-q:v", "2", join(dir, "still.jpg")]);
 }
 
+/** All values captured while recording (rule ids and the like; never secrets), for meta.json (review M11). */
+export function capturedValues(runs) {
+  return Object.assign({}, ...runs.map((r) => { try { return JSON.parse(readFileSync(join(r.runDir, "capture.json"), "utf8")).vars ?? {}; } catch { return {}; } }));
+}
+
+/** The version of the browser renders use (the one setup installed). */
+export async function browserVersion(ctx) {
+  const bin = join(ctx.dirs.installDir, "browser", "chrome-headless-shell");
+  return existsSync(bin) ? (await run(bin, ["--version"]).catch(() => ({ stdout: "" }))).stdout.trim() || null : null;
+}
+
 const sha256 = (f) => new Promise((ok, no) => { const h = createHash("sha256"); createReadStream(f).on("data", (d) => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", no); });
 
 export async function runPipeline(specPath, { stage, from, local, runDir: runDirOpt, project, log = console.log } = {}) {
@@ -104,6 +115,11 @@ export async function runPipeline(specPath, { stage, from, local, runDir: runDir
   // Until QA passes again, the out dir must not show a previous run's video and report as current (I4).
   for (const f of OUT_FILES) rmSync(join(outDir, f), { recursive: true, force: true });
   const runs = recordedRuns(spec, runDir, ctx.config);
+  // Demo specs are checked like the presentation itself, before anything runs (review M8).
+  if (spec.type === "presentation") for (const r of runs) {
+    const errs = checkSpec(r.spec, new Set(r.spec.inputs ?? []));
+    if (errs.length) throw new CliError(`${r.spec._path}:\n  ${errs.join("\n  ")}`, 2);
+  }
   const narrated = spec.type === "presentation" ? [{ spec, runDir }, ...runs] : runs;
   const heavy = (name, dir, fn) => runHeavy(name, { runDir: dir, ctx, local, log }, fn);
   const each = (fn) => async () => { for (const r of runs) await fn(r); };
@@ -143,6 +159,7 @@ export async function runPipeline(specPath, { stage, from, local, runDir: runDir
       reproducible: runs.every((r) => r.spec.reproducible !== false),
       versions: { demo_studio: JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).version, hyperframes: "0.10.22",
         ffmpeg: (await run(toolPath("ffmpeg"), ["-version"])).stdout.split("\n")[0], kokoro_model_sha256: existsSync(model) ? await sha256(model) : null },
+      captured: capturedValues(runs), browser: await browserVersion(ctx),
       stage_seconds: times, run_dir: runDir,
     };
     writeFileSync(join(outDir, "meta.json"), JSON.stringify(meta, null, 2) + "\n");

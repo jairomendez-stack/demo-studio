@@ -108,4 +108,8 @@ test("I3: Ctrl+C during capture runs cleanup and kills the shell", async () => {
   assert.equal(code, 130);
   assert.ok(existsSync(join(scratch, "cleaned-after-sigint")), "cleanup ran");
   assert.equal(alive(pid), false, "the shell is gone");
+  // M13: the report says what cleanup did, even though the step's own record is written as the browser closes
+  const rec = JSON.parse(readFileSync(join(r.runDir, "capture.json"), "utf8"));
+  assert.deepEqual(rec.cleanup?.map((c) => c.status), ["done"]);
+  assert.equal(rec.interrupted, true);
 });

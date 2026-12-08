@@ -36,17 +36,23 @@ export function locate(page, sel) {
   return l.filter({ visible: true }).first();
 }
 
-/** @returns {{act, expect, text, blocked}} */
-export function webDriver(page, ctx) {
+/** @returns {Promise<{act, expect, text, exempt}>} */
+export async function webDriver(page, ctx) {
   const { config } = ctx;
   const accent = config.brand.colors.accent;
   let blocked = null;
-  // Any navigation (link, redirect, script) outside allowed_urls is aborted and fails the current step.
-  page.route("**/*", (route) => {
+  const exempt = new Set(); // origins of Demo Studio's own pages in this browser (the terminal page)
+  // Any top-level navigation outside allowed_urls is aborted and fails the current step, in this page and in any
+  // window it opens (popups share the context; review M4).
+  await page.context().route("**/*", (route) => {
     const req = route.request();
-    if (req.isNavigationRequest() && req.frame() === page.mainFrame() && !urlAllowed(config, req.url())) { blocked = req.url(); return route.abort("blockedbyclient"); }
+    // A popup's first navigation has no frame yet (Playwright throws): that is a top-level navigation too.
+    let top = false;
+    if (req.isNavigationRequest()) { try { top = !req.frame().parentFrame(); } catch { top = true; } }
+    if (top && !exempt.has(new URL(req.url()).origin) && !urlAllowed(config, req.url())) { blocked = req.url(); return route.abort("blockedbyclient"); }
     return route.continue();
   });
+  page.on("popup", (p) => { p.waitForLoadState().catch(() => {}).finally(() => { if (blocked) p.close().catch(() => {}); }); });
   const check = () => { if (blocked) { const u = blocked; blocked = null; throw new Error(`${u} is outside web.allowed_urls`); } };
   const highlight = async (l, ms) => {
     if (!config.overlays.highlight_clicks) return;
@@ -71,6 +77,8 @@ export function webDriver(page, ctx) {
   };
   return {
     page,
+    /** Let navigation to one of Demo Studio's own pages through (the terminal page). */
+    exempt(origin) { exempt.add(origin); },
     async act(action) {
       const [name, arg] = Object.entries(action)[0];
       if (!ACT[name]) throw new Error(`"${name}" is not a web action`);

@@ -21,6 +21,12 @@ import { urlAllowed } from "../config.mjs";
 import { CliError } from "../cli.mjs";
 import { locate } from "./web.mjs";
 
+/** Only the host `localhost` becomes 127.0.0.1 (the app may listen on IPv4 only); nothing else in the URL changes. */
+export function normalizeLink(link) {
+  try { const u = new URL(link); if (u.hostname === "localhost") { u.hostname = "127.0.0.1"; return u.href; } } catch { /* not a URL: left as is */ }
+  return link;
+}
+
 export async function login(page, ctx, runDir, { log = () => {} } = {}) {
   const { config } = ctx;
   const l = config.web.login ?? { method: "none" };
@@ -29,8 +35,10 @@ export async function login(page, ctx, runDir, { log = () => {} } = {}) {
   if (l.method === "link_command") {
     const [cmd, ...args] = l.command;
     log(`login: running ${cmd}`);
-    const r = await run(cmd, args, { env: ctx.env, cwd: config._dir, secret: true });
-    const link = r.stdout.split("\n").map((s) => s.trim()).find(Boolean)?.replace("//localhost", "//127.0.0.1");
+    // A command that hangs must not hang the capture: it is stopped after timeout_s (review M3).
+    const r = await run(cmd, args, { env: ctx.env, cwd: config._dir, secret: true, timeoutMs: (l.timeout_s ?? 60) * 1000 });
+    const first = r.stdout.split("\n").map((s) => s.trim()).find(Boolean);
+    const link = first && normalizeLink(first);
     if (!link) throw new CliError(`${cmd} printed no login link`);
     // The link lives only in memory. Every error after this point is replaced: Playwright's messages and logs
     // can quote the page URL, which here carries the one-time token (final review I6).

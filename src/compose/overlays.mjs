@@ -26,7 +26,7 @@ export const FILM_CSS = `
   .fx-dcard { position: absolute; inset: 0; background: var(--ink); display: flex; flex-direction: column; justify-content: center; padding: 0 160px; gap: 24px; }
   .fx-dc-eyebrow { font: 700 30px/1 var(--body), sans-serif; letter-spacing: 4px; color: var(--accent); margin: 0; text-transform: uppercase; }
   .fx-dc-title { font: 700 96px/1.05 var(--heading), sans-serif; color: var(--paper); margin: 0; }
-  .fx-cap { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 900; white-space: nowrap; background: color-mix(in srgb, var(--ink) 94%, transparent);
+  .fx-cap { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 900; width: max-content; max-width: 1600px; text-align: center; background: color-mix(in srgb, var(--ink) 94%, transparent);
     color: var(--paper); font: 600 34px/1.3 var(--body), sans-serif; padding: 16px 40px; border-radius: 14px; border-left: 9px solid var(--accent); box-shadow: 0 8px 32px rgba(0,0,0,.45); }
   .fx-badge { position: absolute; left: 22px; top: 22px; z-index: 901; background: var(--accent); color: var(--ink); font: 700 18px/1 var(--body), sans-serif; letter-spacing: .06em; padding: 9px 14px; border-radius: 8px; }
   .fx-ff { position: absolute; right: 28px; top: 22px; z-index: 902; background: var(--ink); color: var(--paper); border: 3px solid var(--accent); font: 700 30px/1 var(--body), sans-serif; padding: 12px 20px; border-radius: 10px; }

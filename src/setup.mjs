@@ -48,6 +48,12 @@ export async function fetchFonts(families, fontsDir) {
   }
 }
 
+/** With the Slurm executor on the cluster, the install must be on /share: jobs run on other nodes (review M9). */
+export function checkInstallForSlurm(dirs, kind) {
+  if (kind === "slurm" && dirs.cluster && !dirs.installDir.startsWith("/share/"))
+    throw new CliError(`install_dir ${dirs.installDir} is node-local, but Slurm jobs run on other nodes: put it on /share or set executor: local`);
+}
+
 /** A hash of the tool's own files (bin, src, templates, package-lock): changes whenever the code does. */
 export function appStamp() {
   const h = createHash("sha256");
@@ -95,6 +101,7 @@ export async function installBrowser(ctx, say = () => {}) {
 export async function setup(ctx) {
   const { dirs, env } = ctx;
   const say = (s) => console.log(`setup: ${s}`);
+  checkInstallForSlurm(dirs, await (await import("./exec/index.mjs")).executorKind(ctx.config));
   for (const d of ["bin", "assets", "fonts"]) mkdirSync(join(dirs.installDir, d), { recursive: true });
   const venv = join(dirs.installDir, "venv");
   if (!existsSync(join(venv, "bin", "python"))) {

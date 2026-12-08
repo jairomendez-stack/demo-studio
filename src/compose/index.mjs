@@ -45,6 +45,12 @@ class Film {
   audio(id, file, at, dur) { this.clips.push(`<audio id="${id}" class="clip" src="${this.put(file, `${id}.wav`)}" data-start="${r3(at)}" data-duration="${r3(dur)}"></audio>`); }
 }
 
+/** The "⏩ 30 min" labels for a demo's fast-forwards; `overlay: none` on the step draws none (review M1). */
+export function ffClips(fastforwards, t0, from, demoId) {
+  return fastforwards.map((f, i) => f.overlay === "none" ? null
+    : `<div id="fx-ff-${demoId}-${i}" class="clip fx-ff" data-start="${r3(t0 + f.from - from)}" data-duration="${r3(f.to - f.from)}">${ffLabel(f.real_s)}</div>`).filter(Boolean);
+}
+
 /** A title or demo card (starts invisible: a full-frame overlay must not cover earlier frames). */
 function card(film, id, eyebrow, title, at, dur) {
   film.clips.push(`<div id="${id}" class="clip fx-dcard" data-start="${r3(at)}" data-duration="${r3(dur)}" style="z-index:${film.z++};opacity:0">${eyebrow ? `<p class="fx-dc-eyebrow">${esc(eyebrow)}</p>` : ""}<p class="fx-dc-title">${esc(title)}</p></div>`);
@@ -76,8 +82,7 @@ function placeDemo(film, t, dd, demo, { outro = true, zooms = [], cardBefore } =
     }
     film.record.push({ kind: "demo-step", demo: demo.id, key: s.key, start_s: r3(at), duration_s: r3(shown), narration_s: seg.duration_s });
   }
-  for (const [i, f] of (ed.fastforwards ?? []).entries())
-    film.clips.push(`<div id="fx-ff-${demo.id}-${i}" class="clip fx-ff" data-start="${r3(t0 + f.from - from)}" data-duration="${r3(f.to - f.from)}">${ffLabel(f.real_s)}</div>`);
+  film.clips.push(...ffClips(ed.fastforwards ?? [], t0, from, demo.id));
   return len + DEMO_IN_S;
 }
 
