@@ -69,7 +69,8 @@ test("a link_command URL never reaches logs or capture files", async () => {
 
 test("frames are recorded at full resolution (1920 wide), not upscaled", async () => {
   const { run } = await import("../../src/sys.mjs");
-  const frames = join(ctx.dirs.workDir, "e2e", "web-ok", "capture", "frames");
+  const rec = JSON.parse((await import("node:fs")).readFileSync(join(ctx.dirs.workDir, "e2e", "web-ok", "capture.json"), "utf8"));
+  const frames = join(rec.frames_dir, rd(rec.frames_dir)[0]);
   const f = join(frames, rd(frames).sort()[2]);
   const r = await run(new URL("../../node_modules/ffprobe-static/bin/linux/x64/ffprobe", import.meta.url).pathname, ["-v", "error", "-show_entries", "stream=width", "-of", "csv=p=0", f]);
   assert.equal(r.stdout.trim(), "1920");
@@ -78,5 +79,18 @@ test("frames are recorded at full resolution (1920 wide), not upscaled", async (
 test("I6: a failure after opening the login link never shows the link", async () => {
   ctx.config.web.login = { method: "link_command", command: [scriptFile("ok2.sh", `echo "${srv.url}/index.html?token=tok-zzz999"`)], then_click: { css: "#no-such-button" } };
   await assert.rejects(captureWeb(spec(), ctx, runDir("web-i6")), (e) => !e.message.includes("zzz999") && /login/i.test(e.message));
+  ctx.config.web.login = { method: "none" };
+});
+
+test("M4: a popup to an outside URL is blocked too and fails the step", async () => {
+  const s = spec(); s.steps = [{ caption: "pop", narration: "Pop.", actions: [{ goto: "/index.html" }, { click: { css: "#popout" } }, { wait: 1 }] }]; delete s.outro;
+  await assert.rejects(captureWeb(s, ctx, runDir("web-popup")), /example\.com/);
+});
+
+test("M3: a login command that never finishes times out", async () => {
+  ctx.config.web.login = { method: "link_command", command: [scriptFile("slow.sh", "sleep 60")], timeout_s: 2 };
+  const t = Date.now();
+  await assert.rejects(captureWeb(spec(), ctx, runDir("web-slowlogin")), /slow\.sh/);
+  assert.ok(Date.now() - t < 20000, `${(Date.now() - t) / 1000} s`);
   ctx.config.web.login = { method: "none" };
 });

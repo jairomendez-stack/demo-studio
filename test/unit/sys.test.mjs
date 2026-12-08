@@ -101,3 +101,9 @@ test("I10: inside a Slurm job nothing is pinned with taskset (Slurm confines the
 test("I11: on the cluster without /opt/$USER there is no fallback to $HOME", () => {
   assert.throws(() => resolveDirs({}, { env, exists: (p) => p === "/share/basingse" }), /\/opt\/ana/);
 });
+
+test("M3: a timeout kills the command's children too, so the call returns on time", async () => {
+  const t = Date.now();
+  await assert.rejects(run("sh", ["-c", "sleep 30; echo late"], { timeoutMs: 1000 }), /did not finish within 1 s/);
+  assert.ok(Date.now() - t < 5000, `${Date.now() - t} ms`);
+});

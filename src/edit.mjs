@@ -34,7 +34,8 @@ export function planEdit(steps, edits, total) {
     if (!e) continue;
     if (s.start_s > cursor) segments.push({ from: cursor, to: s.start_s, factor: 1, pad: 0 });
     const len = s.end_s - s.start_s;
-    const factor = e.fit_s ? len / e.fit_s : e.speedup;
+    // Never slower than real time: a fit_s longer than the wait leaves the step as recorded (review M1).
+    const factor = Math.max(1, e.fit_s ? len / e.fit_s : e.speedup);
     const squeezed = len / factor;
     segments.push({ from: s.start_s, to: s.end_s, factor, pad: Math.max(0, s.floor_s - squeezed), key: s.key });
     cursor = s.end_s;
@@ -72,6 +73,6 @@ export async function edit(spec, runDir, ctx) {
   await run(cmd, args);
   const steps = cap.steps.map((s) => ({ ...s, start_s: remap(s.start_s), end_s: remap(s.end_s) }));
   for (const s of steps) if (s.end_s - s.start_s + 1e-3 < s.floor_s) throw new Error(`timing rule broken after edit: ${s.key}`);
-  const fastforwards = segments.filter((g) => g.factor > 1).map((g) => ({ key: g.key, from: remap(g.from), to: +(remap(g.to) - g.pad).toFixed(6), real_s: +(g.to - g.from).toFixed(3), factor: +g.factor.toFixed(3) }));
+  const fastforwards = segments.filter((g) => g.factor > 1).map((g) => ({ key: g.key, from: remap(g.from), to: +(remap(g.to) - g.pad).toFixed(6), real_s: +(g.to - g.from).toFixed(3), factor: +g.factor.toFixed(3), overlay: edits[g.key]?.overlay ?? "clock" }));
   writeFileSync(join(runDir, "edited.json"), JSON.stringify({ ...cap, steps, fastforwards }, null, 2) + "\n");
 }

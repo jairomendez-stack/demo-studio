@@ -63,7 +63,10 @@ export async function startPty(ctx) {
     wss.handleUpgrade(req, sock, head, (ws) => {
       clients.add(ws);
       for (const d of pending.splice(0)) ws.send(d);
-      ws.on("message", (m) => { const msg = JSON.parse(m); if (msg.t === "in") shell.write(msg.d); });
+      ws.on("message", (m) => {
+        let msg; try { msg = JSON.parse(m); } catch { return; } // a malformed message is ignored (review M5)
+        if (msg?.t === "in" && typeof msg.d === "string") shell.write(msg.d);
+      });
       ws.on("close", () => clients.delete(ws));
     });
   });

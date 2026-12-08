@@ -39,6 +39,10 @@ const matcher = (sel) => {
 export async function terminalDriver(page, pty) {
   await page.goto(pty.url);
   await page.evaluate(() => window.__ds.ready);
+  // bash runs PROMPT_COMMAND before its first prompt too: no marker within a few seconds means the user's rc
+  // replaced the hook, so wait_exit cannot work and must say so at once (review M6).
+  let hook = false;
+  for (const end = Date.now() + 4000; Date.now() < end && !hook; await sleep(100)) hook = (await page.evaluate(() => window.__ds.exits())).length > 0;
   let exitIndex = 0; // index into the exit-code list where the last `run` started
   let from = 0; // wait_for/expect look only at text after the last `run`'s command line (final review I1)
   const text = () => page.evaluate(() => window.__ds.text());
@@ -64,6 +68,7 @@ export async function terminalDriver(page, pty) {
     key: async (name) => page.evaluate((k) => window.__ds.send(k), keyCode(name)),
     wait_for: async ({ timeout_s = 600, ...sel }) => waitFor(sel, timeout_s * 1000),
     wait_exit: async ({ code = 0, timeout_s = 600 }) => {
+      if (!hook) throw new Error("wait_exit needs the shell's exit-code hook, but the shell's rc overwrites PROMPT_COMMAND: use terminal.shell [bash, --noprofile, --norc], or append the hook in your rc");
       const end = Date.now() + timeout_s * 1000;
       for (;;) {
         const exits = await page.evaluate(() => window.__ds.exits());

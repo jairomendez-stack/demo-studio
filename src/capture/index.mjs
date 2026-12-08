@@ -55,7 +55,7 @@ export function mergeFrames(sources, segments) {
 }
 
 /** Record `[{spec, runDir}]` in order. Returns `{vars}`. Throws the first step failure, after cleanup. */
-export async function capture(runs, ctx, { log = (l) => console.log(l), onPty } = {}) {
+export async function capture(runs, ctx, { log = (l) => console.log(l), onPty, keepFrames = false } = {}) {
   const { config } = ctx;
   checkGate(config);
   const all = new Set(runs.flatMap((r) => [...needs(r.spec)]));
@@ -68,6 +68,7 @@ export async function capture(runs, ctx, { log = (l) => console.log(l), onPty } 
     if (drivers.terminal) return drivers.terminal;
     pty = await startPty(ctx);
     onPty?.(pty);
+    drivers.web?.exempt(new URL(pty.url).origin);
     pages.terminal = await context.newPage();
     drivers.terminal = await terminalDriver(pages.terminal, pty);
     return drivers.terminal;
@@ -79,7 +80,7 @@ export async function capture(runs, ctx, { log = (l) => console.log(l), onPty } 
     if (stopping) return; stopping = true;
     log("interrupted: cleaning up");
     const t = setTimeout(() => process.exit(130), 60000); t.unref();
-    for (const r of done) await cleanup(r, { ctx, drivers, vars, openTerminal, log }).catch(() => {});
+    for (const r of done) await cleanup(r, { ctx, drivers, vars, openTerminal, log, interrupted: true }).catch(() => {});
     await pty?.close().catch(() => {});
     await browser.close().catch(() => {});
     process.exit(130);
@@ -91,12 +92,12 @@ export async function capture(runs, ctx, { log = (l) => console.log(l), onPty } 
     if (all.has("web")) {
       pages.web = await context.newPage();
       await login(pages.web, ctx, runs[0].runDir, { log });
-      drivers.web = webDriver(pages.web, ctx);
+      drivers.web = await webDriver(pages.web, ctx);
     }
     if (all.has("terminal")) await openTerminal();
     for (const run of runs) {
       done.push(run);
-      await captureOne(run, { ctx, pages, drivers, vars, log });
+      await captureOne(run, { ctx, pages, drivers, vars, log, keepFrames });
     }
   } catch (e) { failure = e; }
   finally {
@@ -111,7 +112,7 @@ export async function capture(runs, ctx, { log = (l) => console.log(l), onPty } 
   return { vars };
 }
 
-async function captureOne({ spec, runDir }, { ctx, pages, drivers, vars, log }) {
+async function captureOne({ spec, runDir }, { ctx, pages, drivers, vars, log, keepFrames }) {
   const timingFile = join(runDir, "timing.json");
   if (!existsSync(timingFile)) throw new CliError(`${spec.id}: no timing.json; run the tts stage first`);
   const timing = JSON.parse(readFileSync(timingFile, "utf8"));
@@ -143,16 +144,19 @@ async function captureOne({ spec, runDir }, { ctx, pages, drivers, vars, log }) 
     terminal: used.includes("terminal") ? { shell: ctx.config.terminal.shell, cwd: resolve(ctx.config._dir, ctx.config.terminal.cwd) } : undefined,
     failed: error ? error.message : undefined,
   };
-  writeFileSync(join(runDir, "capture.json"), JSON.stringify(record, null, 2) + "\n");
+  // A cleanup that already ran (Ctrl+C) wrote its report here first: keep it (review M13).
+  const prev = existsSync(join(runDir, "capture.json")) ? JSON.parse(readFileSync(join(runDir, "capture.json"), "utf8")) : {};
+  writeFileSync(join(runDir, "capture.json"), JSON.stringify({ ...record, ...(prev.cleanup ? { cleanup: prev.cleanup } : {}), ...(prev.interrupted ? { interrupted: true } : {}) }, null, 2) + "\n");
   if (error) throw error;
   mkdirSync(join(runDir, "text"), { recursive: true });
   for (const s of steps) writeFileSync(join(runDir, "text", `${s.key}.txt`), s.text);
   await framesToVideo({ frames, t0, tEnd }, join(runDir, "capture.mp4"), { size });
-  rmSync(framesRoot, { recursive: true, force: true });
+  if (keepFrames) writeFileSync(join(runDir, "capture.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(runDir, "capture.json"), "utf8")), frames_dir: framesRoot }, null, 2) + "\n");
+  else rmSync(framesRoot, { recursive: true, force: true });
   log(`${spec.id}: captured ${frames.length} frames, ${(tEnd - t0).toFixed(1)} s`);
 }
 
-async function cleanup({ spec, runDir }, { ctx, drivers, vars, openTerminal, log }) {
+async function cleanup({ spec, runDir }, { ctx, drivers, vars, openTerminal, log, interrupted = false }) {
   const report = [];
   // A step may have left a command running (a wait that timed out): stop it, or cleanup would be typed into it.
   if ((spec.cleanup ?? []).length && drivers.terminal) await drivers.terminal.interrupt().catch(() => {});
@@ -168,9 +172,9 @@ async function cleanup({ spec, runDir }, { ctx, drivers, vars, openTerminal, log
       report.push({ action: name, status: "done" });
     } catch (e) { report.push({ action: name, status: "failed", reason: e.message }); }
   }
-  if (!report.length) return;
+  if (!report.length && !interrupted) return;
   log(`${spec.id}: cleanup ${report.map((r) => r.status).join(", ")}`);
   const f = join(runDir, "capture.json");
   const rec = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
-  writeFileSync(f, JSON.stringify({ ...rec, cleanup: report }, null, 2) + "\n");
+  writeFileSync(f, JSON.stringify({ ...rec, cleanup: report, ...(interrupted ? { interrupted: true } : {}) }, null, 2) + "\n");
 }

@@ -85,7 +85,7 @@ video is 1920x1080 with sharp text). Before each click the target gets an outlin
 - `none`.
 - `link_command`: a command (run in the project folder) prints a one-time login URL on its first line; it is
   written to a mode-600 file, opened, and deleted. Its output never appears in errors or logs.
-  `then_click` clicks a button after opening the link.
+  `then_click` clicks a button after opening the link; `timeout_s` (default 60) stops a command that hangs.
 - `form`: `form: {url, fields: {"<label>": "<ENV_VAR>"}, submit: <selector>}`; values come from environment
   variables only.
 - `storage_state`: a Playwright storage-state file (cookies) made beforehand.
@@ -100,7 +100,8 @@ a web page. The shell gets your environment plus `terminal.env`, with `TMPDIR` i
 - `run: "make test"` types the command visibly and presses Enter.
 - `wait_for: {text: "PASSED", timeout_s: 900}` (or `regex:`) waits for output; default timeout 10 min.
 - `wait_exit: {code: 0}` waits for the last `run` to finish with that exit code. It relies on bash's
-  `PROMPT_COMMAND`; a login shell whose rc overwrites it cannot use `wait_exit`.
+  `PROMPT_COMMAND`; if the shell's rc overwrites it, `wait_exit` fails at once and says so.
+- `wait_for` and `expect` look only at output printed after the last `run`'s command line.
 - `expect` and `capture` read the terminal's text, scrollback included.
 Example: `examples/terminal-hello`.
 
@@ -116,7 +117,8 @@ A build, a test run or a simulation can take minutes. Record it in real time and
 ```
 
 The step is squeezed to `fit_s` seconds (or divided by `speedup`); if that is shorter than its narration, the
-last frame is held until the narration ends. The video shows a "⏩ 20 min" label during the fast-forward.
+last frame is held until the narration ends. The video shows a "⏩ 20 min" label during the fast-forward
+(`edit: {fit_s: 4, overlay: none}` hides it). A `fit_s` longer than the real wait leaves the step as recorded.
 `wait_for` times out after 10 minutes unless `timeout_s` says otherwise.
 
 ## Presentations: decks
@@ -157,7 +159,8 @@ eyebrow}`; `drift: true` (slow push-in) on a section.
 
 ## Running on Slurm
 
-With `executor: auto` (the default) and `sbatch` on PATH, narration and rendering run as Slurm jobs; capture,
+With `executor: auto` (the default), narration and rendering run as Slurm jobs when both `sbatch` and
+`slurm-wait-job` (module `slurm-eda`) are available; capture,
 edit and slides always run where you start `demo-studio` (capture must reach the app and your shell).
 
 - `demo-studio setup` puts everything jobs need in `install_dir` (on /share on the cluster), including a copy
@@ -175,7 +178,8 @@ edit and slides always run where you start `demo-studio` (capture must reach the
 `demo-studio run <spec>` runs every stage: `tts → capture → edit → (slides) → compose → render → qa`.
 `--stage <s>` runs one, `--from <s>` the rest; each stage first removes its own outputs. Outputs go to
 `<project>/.demo-studio/out/<id>/`: `video.mp4`, `slides.pdf` (presentations), `qa-report.md`, `meta.json`
-(spec hash, tool versions, environment, `reproducible`), and `frames/` (one frame per step for review).
+(spec hash, tool versions, browser version, captured values, environment, `reproducible`), and `frames/`
+(one frame per step for review) with all of them on one page in `contact.png`.
 QA fails the run on a wrong format, missing audio, a duration outside the target, a black stretch, a step
 shorter than its narration, or a PDF page count that does not match; silences, loudness and sensitive data
 are warnings. `demo-studio clean <spec> [--all]` removes intermediate files.

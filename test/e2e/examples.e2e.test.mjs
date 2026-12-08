@@ -68,8 +68,8 @@ test("presentation example: generated slides, a web demo and a terminal demo, pl
 test("nothing new was written under /tmp or $HOME", () => {
   const find = (root, extra) => spawnSync("find", [root, "-maxdepth", "4", ...extra, "-newer", marker, "-print"], { encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean);
   const tmp = find("/tmp", ["-user", process.env.USER, "-not", "-path", "/tmp/claude-*"]);
-  // Excluded: the checkout, Claude Code's own state, and two desktop-session daemons unrelated to this tool.
+  // Excluded: the checkout, Claude Code's own state, VS Code's server, and two desktop-session daemons unrelated to this tool.
   const home = find(HOME, ["-not", "-path", `${HOME}/code*`, "-not", "-path", `${HOME}/.claude*`, "-not", "-path", HOME,
-    "-not", "-path", `${HOME}/.local/state/wireplumber*`, "-not", "-path", `${HOME}/.local/state/herdr-core*`, "-not", "-path", `${HOME}/.local/state`, "-not", "-path", `${HOME}/.local`]);
+    "-not", "-path", `${HOME}/.vscode-server*`, "-not", "-path", `${HOME}/.local/state/wireplumber*`, "-not", "-path", `${HOME}/.local/state/herdr-core*`, "-not", "-path", `${HOME}/.local/state`, "-not", "-path", `${HOME}/.local`]);
   assert.deepEqual({ tmp, home }, { tmp: [], home: [] });
 });

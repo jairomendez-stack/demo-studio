@@ -12,33 +12,18 @@
 // or (iv) remove any proprietary notices from the Product.
 
 /**
- * Test harness: record one web spec with the production pieces (login, web driver, recorder, runner).
- * The capture stage (Task 10) does the same for real runs; this keeps Task 8's tests independent of it.
+ * Test harness: record one web spec through the production capture stage (review M12: no parallel wiring),
+ * after its narration. Returns `{steps (with each step's text), vars, record}`.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { webDriver } from "../../src/capture/web.mjs";
-import { login } from "../../src/capture/login.mjs";
-import { Recorder, framesToVideo } from "../../src/capture/recorder.mjs";
-import { newRecordingContext, recordSize, launchBrowser } from "../../src/capture/browser.mjs";
-import { runSteps } from "../../src/capture/runner.mjs";
+import { capture } from "../../src/capture/index.mjs";
 import { synthesize } from "../../src/tts/index.mjs";
 
-export async function captureWeb(spec, ctx, runDir, { log = () => {} } = {}) {
-  mkdirSync(runDir, { recursive: true });
-  const timing = await synthesize(spec, runDir, ctx);
-  const browser = await launchBrowser(ctx);
-  try {
-    const context = await newRecordingContext(browser, ctx.config);
-    const page = await context.newPage();
-    await login(page, ctx, runDir, { log });
-    const rec = new Recorder(page, { size: recordSize(ctx.config) });
-    const t0 = await rec.start(join(runDir, "capture", "frames"));
-    const vars = {};
-    const steps = await runSteps({ spec, timing, drivers: { web: webDriver(page, ctx) }, vars, t0, log });
-    const shot = await rec.stop();
-    await framesToVideo(shot, join(runDir, "capture.mp4"), { size: rec.size });
-    writeFileSync(join(runDir, "capture.json"), JSON.stringify({ steps, vars }, null, 2));
-    return { steps, vars };
-  } finally { await browser.close(); }
+export async function captureWeb(spec, ctx, runDir, { log = () => {}, onPty } = {}) {
+  await synthesize(spec, runDir, ctx);
+  const { vars } = await capture([{ spec, runDir }], ctx, { log, onPty, keepFrames: true });
+  const record = JSON.parse(readFileSync(join(runDir, "capture.json"), "utf8"));
+  const steps = record.steps.map((s) => ({ ...s, text: existsSync(join(runDir, "text", `${s.key}.txt`)) ? readFileSync(join(runDir, "text", `${s.key}.txt`), "utf8") : "" }));
+  return { steps, vars, record };
 }

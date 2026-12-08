@@ -40,6 +40,14 @@ export function sensitiveFindings(runs, { patterns = [], secrets = {} } = {}) {
   return out;
 }
 
+/** One image of all review frames, four across (review M11). */
+export async function contactSheet(framesDir, out) {
+  const n = readdirSync(framesDir).filter((f) => f.endsWith(".png")).length;
+  if (!n) return;
+  await run(toolPath("ffmpeg"), ["-hide_banner", "-loglevel", "error", "-y", "-pattern_type", "glob", "-i", join(framesDir, "*.png"),
+    "-vf", `scale=480:-1,tile=4x${Math.ceil(n / 4)}:padding=4`, "-frames:v", "1", out]);
+}
+
 const TARGETS = { short: [0, 60], medium: [60, 180], long: [180, Infinity] };
 
 export async function qa(spec, runDir, outDir, ctx, { runs = [] } = {}) {
@@ -75,10 +83,11 @@ export async function qa(spec, runDir, outDir, ctx, { runs = [] } = {}) {
     const at = i.kind === "slide" ? i.start_s + i.duration_s / 2 : i.start_s + Math.max(0, i.duration_s - 0.5);
     await ff(["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", video, "-frames:v", "1", "-vf", "scale=960:-1", join(fdir, `${String(n + 1).padStart(3, "0")}-${i.id ?? `${i.demo}-${i.key}`}.png`)]);
   }
+  await contactSheet(fdir, join(outDir, "contact.png"));
   const failed = checks.filter((c) => !c.ok);
   const report = `# QA report: ${spec.id}\n\nResult: **${failed.length ? "FAIL" : "PASS"}** (${checks.length - failed.length}/${checks.length} hard checks), ${warnings.length} warning(s).\n\n` +
     `| Check | Result | Detail |\n|---|---|---|\n${checks.map((c) => `| ${c.name} | ${c.ok ? "pass" : "**FAIL**"} | ${c.detail} |`).join("\n")}\n\n` +
-    `## Warnings\n\n${warnings.map((w) => `- ${w}`).join("\n") || "None."}\n\nFrames for review: \`frames/\` (one per step, beat or slide).\n`;
+    `## Warnings\n\n${warnings.map((w) => `- ${w}`).join("\n") || "None."}\n\nFrames for review: \`frames/\` (one per step, beat or slide), all on one page in \`contact.png\`.\n`;
   writeFileSync(join(outDir, "qa-report.md"), report);
   return { pass: !failed.length, checks, warnings };
 }

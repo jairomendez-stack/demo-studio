@@ -23,9 +23,13 @@ import { jobScript, submitAndWait, checkSubmitDir, resolvePartition, userGroups 
 
 export const HEAVY = new Set(["tts", "render"]);
 
-export async function executorKind(config) {
+/** Whether a command exists (slurm-wait-job only after `module load slurm-eda`). */
+const realHas = (cmd) => run("bash", ["-lc", `module load slurm-eda >/dev/null 2>&1; command -v ${cmd}`]).then(() => true, () => false);
+
+/** `auto` means Slurm only when both sbatch and slurm-wait-job are available (review M7). */
+export async function executorKind(config, { has = realHas } = {}) {
   if (config.executor !== "auto") return config.executor;
-  return (await run("sh", ["-c", "command -v sbatch"]).then(() => true, () => false)) ? "slurm" : "local";
+  return (await has("sbatch")) && (await has("slurm-wait-job")) ? "slurm" : "local";
 }
 
 /** Run a heavy `stage`: `inProcess()` here when local, else a Slurm job on the run dir (prepared by the caller). */
