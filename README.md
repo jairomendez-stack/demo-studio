@@ -13,7 +13,7 @@ Niobium internal. Design: `docs/design.md`; decisions: `docs/decisions.md`; full
 Linux x86-64 with Node 22+, Google Chrome (or Chromium) and Python 3.10+.
 
 ```bash
-git clone https://github.com/NiobiumInc/demo-studio.git && cd demo-studio
+git clone https://github.com/jairomendez-stack/demo-studio.git && cd demo-studio
 npm ci                        # approve the install scripts of ffmpeg-static, esbuild and node-pty when asked
 export PATH="$PWD/bin:$PATH"  # put it in your shell rc; never use `npx demo-studio` (it would fetch from the
                               # public npm registry, where "demo-studio" is not this tool)
@@ -58,7 +58,7 @@ The `plugin/` folder holds `/demo-init`, `/demo-feature`, `/demo-presentation` a
 write a spec, get its narration approved, and run it. Install it from this repository's marketplace:
 
 ```
-/plugin install demo-studio --marketplace NiobiumInc/demo-studio
+/plugin install demo-studio --marketplace jairomendez-stack/demo-studio
 ```
 
 (From a local clone instead: `/plugin marketplace add /path/to/demo-studio` and
