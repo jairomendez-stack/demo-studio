@@ -98,3 +98,18 @@ export function run(cmd, args, { env, cwd, secret = false, timeoutMs, input } = 
     if (input !== undefined) { child.stdin.on("error", () => {}); child.stdin.end(input); }
   });
 }
+
+const ROOT = new URL("../", import.meta.url).pathname;
+/** Path of a bundled tool: ffmpeg and ffprobe (static, pinned) and hyperframes (pinned in package.json). */
+export function toolPath(name) {
+  if (name === "ffmpeg") return join(ROOT, "node_modules", "ffmpeg-static", "ffmpeg");
+  if (name === "ffprobe") return join(ROOT, "node_modules", "ffprobe-static", "bin", "linux", "x64", "ffprobe");
+  if (name === "hyperframes") return join(ROOT, "node_modules", ".bin", "hyperframes");
+  throw new Error(`unknown tool ${name}`);
+}
+
+/** Duration of a media file in seconds (ffprobe, the design's QA tool). */
+export async function probeDuration(file) {
+  const r = await run(toolPath("ffprobe"), ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+  return Number(r.stdout.trim());
+}

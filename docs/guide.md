@@ -44,3 +44,11 @@ Each step stays on screen at least as long as its narration plus 0.4 s.
 
 **Terminal actions**: `run: "<command>"`, `type: {text, delay_ms}`, `key: Enter|Ctrl+C|Tab|Up|Down|Escape`,
 `wait_for: {text|regex, timeout_s}`, `wait_exit: {code}`, `clear: true`, `wait: <seconds>`.
+
+## Voices and narration
+
+Narration is generated before recording, one line per step (or per slide beat), and each step is held on
+screen at least as long as its line. The default voice is `af_bella` at speed 0.95 with a mastering chain
+(EQ, compression, −16 LUFS, a limiter). `demo-studio voices` lists all 54 voices of the installed model;
+`demo-studio voices --sample am_michael` writes a sample WAV. Set `narration.voice` / `speed` in the config
+or per spec. Lines are cached: an unchanged line is never re-synthesised and gives identical audio.
