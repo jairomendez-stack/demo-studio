@@ -27,3 +27,14 @@ Cluster rule: tools run through Slurm, direct runs on a host are the fallback. C
 npm blocks install scripts by default. Approved after reading them: `ffmpeg-static` (downloads its pinned
 binary), `esbuild` (HyperFrames' bundler, binary check), `node-pty` (selects its bundled prebuilt binary,
 compiles only if none fits).
+
+## D7. Recording at full resolution with CSS zoom (2026-12-08)
+Chrome's screencast sends frames at the page's layout size and ignores the device scale factor, so a
+1280x720 page at scale 1.5 gave 1280x720 frames, upscaled to 1080p (the spike's videos too). The recording
+context lays pages out at the video size and applies CSS `zoom: <scale>`: apps still see a 1280-wide layout
+and frames are true 1920x1080. If an app misbehaves under zoom, set `web.viewport.scale: 1`.
+
+## D8. Terminal exit codes through the prompt (2026-12-08)
+`wait_exit` reads the exit code bash reports through `PROMPT_COMMAND` (an OSC 1337 marker the page strips).
+The default shell is `bash --noprofile --norc` so a user's rc cannot replace the hook; with `--login` it works
+unless the rc overwrites `PROMPT_COMMAND`.

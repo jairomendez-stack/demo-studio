@@ -14,7 +14,7 @@
 /** The web driver and login methods against the example app (design §5.4, §5.3 login, §7 gate). */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { readdirSync as rd, existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../helpers/serve.mjs";
 import { captureWeb } from "../helpers/capture-web.mjs";
@@ -65,4 +65,12 @@ test("a link_command URL never reaches logs or capture files", async () => {
   assert.ok(!readFileSync(join(dir, "capture.json"), "utf8").includes("abc123"));
   assert.ok(!readdirSync(dir).some((f) => f.includes("login")), "the link file is deleted");
   ctx.config.web.login = { method: "none" };
+});
+
+test("frames are recorded at full resolution (1920 wide), not upscaled", async () => {
+  const { run } = await import("../../src/sys.mjs");
+  const frames = join(ctx.dirs.workDir, "e2e", "web-ok", "capture", "frames");
+  const f = join(frames, rd(frames).sort()[2]);
+  const r = await run(new URL("../../node_modules/ffprobe-static/bin/linux/x64/ffprobe", import.meta.url).pathname, ["-v", "error", "-show_entries", "stream=width", "-of", "csv=p=0", f]);
+  assert.equal(r.stdout.trim(), "1920");
 });

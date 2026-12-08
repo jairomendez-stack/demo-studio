@@ -1,0 +1,45 @@
+<!--
+Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+
+The contents of this file and all related materials provided herein (the "Product")
+may not be used except pursuant to a separate written agreement signed by a duly
+authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+
+Without limiting the foregoing, you may not, at any time or for any reason,
+directly or indirectly, in whole or in part: (i) copy, modify, or create
+derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+assign, distribute, publish, transfer, or otherwise make available the Product;
+(iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+or (iv) remove any proprietary notices from the Product.
+-->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>terminal</title>
+<link rel="stylesheet" href="xterm.css?t=__TOKEN__">
+<style>
+  /* The page Demo Studio records for terminal demos (design §5.5): brand colours, the terminal centred. */
+  html, body { margin: 0; height: 100%; background: var(--bg); }
+  body { display: flex; align-items: center; justify-content: center; }
+  #frame { padding: 28px 32px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 2px var(--edge); }
+</style></head>
+<body><div id="frame"><div id="term"></div></div>
+<script src="xterm.js?t=__TOKEN__"></script>
+<script>
+  const cfg = __CONFIG__;
+  document.documentElement.style.setProperty("--bg", cfg.background);
+  document.documentElement.style.setProperty("--edge", cfg.edge);
+  const term = new Terminal({ cols: cfg.cols, rows: cfg.rows, fontFamily: cfg.fontFamily, fontSize: cfg.fontSize,
+    scrollback: 20000, cursorBlink: false, theme: { background: cfg.background, foreground: cfg.foreground, cursor: cfg.cursor, selectionBackground: cfg.cursor } });
+  term.open(document.getElementById("term"));
+  // The shell's prompt hook prints ESC]1337;DSExit=<code>BEL after every command (server.mjs); keep the codes.
+  const exits = [];
+  term.parser.registerOscHandler(1337, (d) => { if (d.startsWith("DSExit=")) exits.push(Number(d.slice(7))); return true; });
+  const ws = new WebSocket(`ws://${location.host}/ws?t=__TOKEN__`);
+  const ready = new Promise((r) => { ws.onopen = r; });
+  ws.onmessage = (e) => term.write(e.data);
+  const send = (d) => ws.send(JSON.stringify({ t: "in", d }));
+  term.onData(send);
+  window.__ds = {
+    ready, send, exits: () => exits.slice(), clear: () => term.clear(),
+    text: () => { const b = term.buffer.active, out = []; for (let i = 0; i < b.length; i++) out.push(b.getLine(i)?.translateToString(true) ?? ""); return out.join("\n").replace(/\n+$/, ""); },
+  };
+</script></body></html>

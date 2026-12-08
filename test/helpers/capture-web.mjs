@@ -21,19 +21,19 @@ import { join } from "node:path";
 import { webDriver } from "../../src/capture/web.mjs";
 import { login } from "../../src/capture/login.mjs";
 import { Recorder, framesToVideo } from "../../src/capture/recorder.mjs";
+import { newRecordingContext, recordSize } from "../../src/capture/browser.mjs";
 import { runSteps } from "../../src/capture/runner.mjs";
 import { synthesize } from "../../src/tts/index.mjs";
 
 export async function captureWeb(spec, ctx, runDir, { log = () => {} } = {}) {
   mkdirSync(runDir, { recursive: true });
   const timing = await synthesize(spec, runDir, ctx);
-  const vp = ctx.config.web.viewport;
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
-    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.scale });
+    const context = await newRecordingContext(browser, ctx.config);
     const page = await context.newPage();
     await login(page, ctx, runDir, { log });
-    const rec = new Recorder(page, { size: [vp.width * vp.scale, vp.height * vp.scale] });
+    const rec = new Recorder(page, { size: recordSize(ctx.config) });
     const t0 = await rec.start(join(runDir, "capture", "frames"));
     const vars = {};
     const steps = await runSteps({ spec, timing, drivers: { web: webDriver(page, ctx) }, vars, t0, log });

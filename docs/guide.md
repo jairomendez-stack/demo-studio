@@ -88,3 +88,17 @@ video is 1920x1080 with sharp text). Before each click the target gets an outlin
 - `form`: `form: {url, fields: {"<label>": "<ENV_VAR>"}, submit: <selector>}`; values come from environment
   variables only.
 - `storage_state`: a Playwright storage-state file (cookies) made beforehand.
+
+## Terminal demos
+
+A `type: terminal` spec (or a step with `use: terminal`) runs a real shell (`terminal.shell`, default
+`bash --noprofile --norc`) in `terminal.cwd`, shown in an xterm.js page in the brand colours and recorded like
+a web page. The shell gets your environment plus `terminal.env`, with `TMPDIR` in the work dir; it is bound to
+127.0.0.1 behind a random token and killed (with its background jobs) when the recording ends.
+
+- `run: "make test"` types the command visibly and presses Enter.
+- `wait_for: {text: "PASSED", timeout_s: 900}` (or `regex:`) waits for output; default timeout 10 min.
+- `wait_exit: {code: 0}` waits for the last `run` to finish with that exit code. It relies on bash's
+  `PROMPT_COMMAND`; a login shell whose rc overwrites it cannot use `wait_exit`.
+- `expect` and `capture` read the terminal's text, scrollback included.
+Example: `examples/terminal-hello`.
