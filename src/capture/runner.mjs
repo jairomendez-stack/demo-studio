@@ -65,7 +65,7 @@ export async function runSteps({ spec, timing, drivers, vars, clock = realClock,
     const acted = clock.now() - start;
     if (floor > acted) await clock.sleep((floor - acted) * 1000);
     const end = clock.now();
-    steps.push({ key, caption: step.caption, start_s: +(start - t0).toFixed(3), end_s: +(end - t0).toFixed(3), narration_s, floor_s: floor, action_s: +acted.toFixed(3), text });
+    steps.push({ key, caption: step.caption, driver: step.use ?? spec.type, start_s: +(start - t0).toFixed(3), end_s: +(end - t0).toFixed(3), narration_s, floor_s: floor, action_s: +acted.toFixed(3), text });
     log(`${key} action ${acted.toFixed(2)} s, floor ${floor.toFixed(2)} s`);
   }
   const outro = seg("outro");

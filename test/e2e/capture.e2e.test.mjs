@@ -1,0 +1,75 @@
+// Copyright (C) 2026, All rights reserved by Niobium Microsystems Inc.
+//
+// The contents of this file and all related materials provided herein (the "Product")
+// may not be used except pursuant to a separate written agreement signed by a duly
+// authorized officer of Niobium Microsystems, Inc. (a "License Agreement").
+//
+// Without limiting the foregoing, you may not, at any time or for any reason,
+// directly or indirectly, in whole or in part: (i) copy, modify, or create
+// derivative works of the Product; (ii) rent, lease, lend, sell, sublicense,
+// assign, distribute, publish, transfer, or otherwise make available the Product;
+// (iii) reverse engineer, disassemble, decompile, decode, or adapt the Product;
+// or (iv) remove any proprietary notices from the Product.
+
+/** The capture stage: mixed drivers, specs sharing values, cleanup (design §5.4, §5.5). */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { serve } from "../helpers/serve.mjs";
+import { makeContext } from "../../src/context.mjs";
+import { capture } from "../../src/capture/index.mjs";
+import { synthesize } from "../../src/tts/index.mjs";
+
+const EX = new URL("../../examples/web-fixture/", import.meta.url).pathname;
+let srv, ctx, scratch;
+before(async () => {
+  srv = await serve(EX); ctx = makeContext(EX);
+  ctx.config.web.base_url = srv.url; ctx.config.web.allowed_urls = [`${srv.url}/**`];
+  scratch = join(ctx.dirs.workDir, "e2e", "capture-cwd"); rmSync(scratch, { recursive: true, force: true }); mkdirSync(scratch, { recursive: true });
+  ctx.config.terminal.cwd = scratch;
+});
+after(() => srv.close());
+const mk = (id, type, steps, extra = {}) => ({ id, type, title: id, steps, narration: ctx.config.narration, overlays: ctx.config.overlays, ...extra });
+async function prepared(spec) {
+  const runDir = join(ctx.dirs.workDir, "e2e", "cap", spec.id);
+  await synthesize(spec, runDir, ctx);
+  return { spec, runDir };
+}
+
+test("a web step then a terminal step record into one video", async () => {
+  const r = await prepared(mk("mixed", "web", [
+    { caption: "page", narration: "The page.", action: { goto: "/index.html" }, expect: { label: "Item" } },
+    { caption: "shell", narration: "The shell.", use: "terminal", action: { run: "echo from-the-shell" }, expect: { text: "from-the-shell" } },
+  ]));
+  await capture([r], ctx);
+  const c = JSON.parse(readFileSync(join(r.runDir, "capture.json"), "utf8"));
+  assert.deepEqual(c.steps.map((s) => s.driver), ["web", "terminal"]);
+  assert.ok(existsSync(join(r.runDir, "capture.mp4")));
+  assert.match(readFileSync(join(r.runDir, "text", "step-02.txt"), "utf8"), /from-the-shell/);
+});
+
+test("cleanup runs even when a step fails, and skips steps whose value is missing", async () => {
+  const r = await prepared(mk("fails", "terminal", [
+    { caption: "ok", narration: "Fine.", action: { run: "true" } },
+    { caption: "bad", narration: "Broken.", actions: [{ run: "false" }, { wait_exit: { code: 0 } }] },
+  ], { cleanup: [{ run: "touch cleaned" }, { run: "rm -f {missing}" }] }));
+  await assert.rejects(capture([r], ctx), /exit code 1/);
+  assert.ok(existsSync(join(scratch, "cleaned")), "cleanup ran");
+  const c = JSON.parse(readFileSync(join(r.runDir, "capture.json"), "utf8"));
+  assert.deepEqual(c.cleanup.map((x) => x.status), ["done", "skipped"]);
+  assert.match(c.cleanup[1].reason, /missing/);
+});
+
+test("a second spec uses the first spec's captured value", async () => {
+  const a = await prepared(mk("first", "web", [
+    { caption: "add", narration: "Add.", actions: [{ goto: "/index.html" }, { type: { into: { label: "Item" }, text: "Tea" } }, { click: { role: "button", name: "Add" } }],
+      expect: { text: "/Item \\d+ added/" }, capture: { item_id: "/Item (\\d+) added/" } },
+  ]));
+  const b = await prepared(mk("second", "web", [
+    { caption: "open", narration: "Open.", action: { goto: "/item.html?id={item_id}&name=Tea" }, expect: { text: "Item 42: Tea" } },
+  ], { inputs: ["item_id"] }));
+  const { vars } = await capture([a, b], ctx);
+  assert.equal(vars.item_id, "42");
+  assert.ok(existsSync(join(b.runDir, "capture.mp4")));
+});
