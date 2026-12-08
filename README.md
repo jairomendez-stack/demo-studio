@@ -53,7 +53,14 @@ presentation`, slides that build with the narration and interleaved demos) are i
 ## Claude Code plugin
 
 The `plugin/` folder holds `/demo-init`, `/demo-feature`, `/demo-presentation` and `/demo-update`, which help
-write a spec, get its narration approved, and run it. Install it from this repository's marketplace manifest.
+write a spec, get its narration approved, and run it. Install it from this repository's marketplace:
+
+```
+/plugin install demo-studio --marketplace <owner>/<repo>
+```
+
+(Until the repository is hosted: `/plugin marketplace add /path/to/demo-studio` and
+`/plugin install demo-studio@demo-studio`.)
 
 ## Safety
 
