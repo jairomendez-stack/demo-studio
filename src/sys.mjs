@@ -35,11 +35,13 @@ export function resolveDirs(config = {}, { env = process.env, exists = existsSyn
   const cluster = exists("/share/basingse");
   const share = `/share/basingse/scratch/${user}/demo-studio`;
   const optDir = `/opt/${user}`;
-  const xdgData = env.XDG_DATA_HOME ?? join(env.HOME, ".local", "share");
-  const xdgCache = env.XDG_CACHE_HOME ?? join(env.HOME, ".cache");
-  const installDir = config.install_dir ?? (cluster ? `${share}/install` : join(xdgData, "demo-studio"));
-  const runsDir = config.runs_dir ?? (cluster ? `${share}/runs` : join(xdgCache, "demo-studio", "runs"));
-  const workDir = config.work_dir ?? (exists(optDir) ? join(optDir, "demo-studio") : join(xdgCache, "demo-studio"));
+  // XDG fallbacks are computed only when used: a job's environment may have no HOME.
+  const xdgData = () => env.XDG_DATA_HOME ?? join(env.HOME, ".local", "share");
+  const xdgCache = () => env.XDG_CACHE_HOME ?? join(env.HOME, ".cache");
+  const installDir = config.install_dir ?? (cluster ? `${share}/install` : join(xdgData(), "demo-studio"));
+  const runsDir = config.runs_dir ?? (cluster ? `${share}/runs` : join(xdgCache(), "demo-studio", "runs"));
+  // A Slurm job sets DEMO_STUDIO_WORK_DIR to its own /opt/$USER/demo-studio_<jobid> (exec/slurm.mjs).
+  const workDir = config.work_dir ?? env.DEMO_STUDIO_WORK_DIR ?? (exists(optDir) ? join(optDir, "demo-studio") : join(xdgCache(), "demo-studio"));
   return { installDir, runsDir, workDir, tmpDir: join(workDir, "tmp"), cluster };
 }
 

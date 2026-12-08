@@ -30,16 +30,29 @@ export function cacheKey(text, voice, speed, model) {
   return createHash("sha256").update(JSON.stringify([text, voice, speed, model])).digest("hex").slice(0, 16);
 }
 
+/** Everything the narration stage needs, without the project: a Slurm job reads it from the run dir. */
+export function ttsRequest(spec) {
+  const { voice, speed, master } = spec.narration;
+  return { voice, speed, model: MODEL, master: masterChain(master), segments: segments(spec) };
+}
+
 /** Synthesise every segment of a spec; returns the timing object also written to timing.json. */
 export async function synthesize(spec, runDir, ctx) {
-  const { voice, speed, master } = spec.narration;
-  const chain = masterChain(master);
+  ensure(runDir);
+  const req = ttsRequest(spec);
+  writeFileSync(join(runDir, "tts-request.json"), JSON.stringify(req, null, 2) + "\n");
+  return runTts(req, runDir, ctx);
+}
+
+/** The narration stage proper: one mastered, measured WAV per segment of `req`. */
+export async function runTts(req, runDir, ctx) {
+  const { voice, speed, master: chain } = req;
   const cache = ensure(join(ctx.dirs.runsDir, "_narration-cache"));
   const out = join(runDir, "tts");
   rmSync(out, { recursive: true, force: true });
   ensure(out);
   const timing = { voice, speed, model: MODEL, master: chain, segments: [] };
-  for (const seg of segments(spec)) {
+  for (const seg of req.segments) {
     const raw = join(cache, `${cacheKey(seg.narration, voice, speed, MODEL)}.wav`);
     if (!existsSync(raw)) await speak(seg.narration, { voice, speed }, raw, ctx);
     const wav = join(out, `${seg.key}.wav`);

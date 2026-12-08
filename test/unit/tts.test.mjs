@@ -50,3 +50,11 @@ test("master null or none means no mastering, a custom chain passes through", ()
 test("toolPath finds the bundled ffmpeg, ffprobe and hyperframes", () => {
   for (const t of ["ffmpeg", "ffprobe", "hyperframes"]) assert.ok(existsSync(toolPath(t)), t);
 });
+
+test("a TTS request holds everything the job needs, without the project", async () => {
+  const { ttsRequest } = await import("../../src/tts/index.mjs");
+  const r = ttsRequest({ type: "web", steps: [{ caption: "a", narration: "One." }], outro: { caption: "o", narration: "Bye." }, narration: { voice: "af_bella", speed: 0.95, master: "default" } });
+  assert.deepEqual(r.segments.map((s) => [s.key, s.narration]), [["step-01", "One."], ["outro", "Bye."]]);
+  assert.equal(r.voice, "af_bella");
+  assert.match(r.master, /alimiter/);
+});

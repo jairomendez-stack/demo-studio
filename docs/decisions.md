@@ -38,3 +38,14 @@ and frames are true 1920x1080. If an app misbehaves under zoom, set `web.viewpor
 `wait_exit` reads the exit code bash reports through `PROMPT_COMMAND` (an OSC 1337 marker the page strips).
 The default shell is `bash --noprofile --norc` so a user's rc cannot replace the hook; with `--login` it works
 unless the rc overwrites `PROMPT_COMMAND`.
+
+## D9. Slurm jobs read only the run dir, and run a shared copy of the tool (2026-12-08)
+A probe job on a contractor node (katara) could not see /home/users, so neither the checkout nor a project
+under $HOME is visible to a job. `setup` copies the tool to `<install_dir>/app` (on /share; refreshed when the
+code changes), and a job runs `demo-studio job <stage> --run-dir <dir>` on what the submitter put in the run
+dir: `job-context.json`, `tts-request.json` for narration, `film/` for render. Slides stay local (light).
+Verified 2026-12-08: `doctor --slurm` all ok on katara; a render job on pakku (17 s).
+
+## D10. Slurm partition `auto` (2026-12-08)
+Raw `sbatch` is never rerouted, and `batch` refuses contractor groups. `auto` follows the EDA wrappers'
+routing from `id -Gn`: `niobium` members get `batch`, contractor groups `batch-contr`.

@@ -16,7 +16,7 @@
  * venv with Kokoro (pinned), ffmpeg/ffprobe copied next to it, GSAP and the brand fonts for offline renders,
  * and the Kokoro model (downloaded by HyperFrames on first use, SHA-pinned by it).
  */
-import { copyFileSync, existsSync, mkdirSync, writeFileSync, chmodSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync, chmodSync, readFileSync, readdirSync, statSync, rmSync, cpSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { run, toolPath } from "./sys.mjs";
@@ -48,6 +48,33 @@ export async function fetchFonts(families, fontsDir) {
   }
 }
 
+/** A hash of the tool's own files (bin, src, templates, package-lock): changes whenever the code does. */
+export function appStamp() {
+  const h = createHash("sha256");
+  const walk = (d) => { for (const n of readdirSync(d).sort()) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else h.update(p.slice(ROOT.length)).update(readFileSync(p)); } };
+  for (const d of ["bin", "src", "templates"]) walk(join(ROOT, d));
+  h.update(readFileSync(join(ROOT, "package-lock.json")));
+  return h.digest("hex").slice(0, 16);
+}
+
+/** The shared copy of the tool that Slurm jobs run (contractor nodes do not see /home). */
+export function appCli(ctx) {
+  const app = join(ctx.dirs.installDir, "app");
+  const stamp = join(app, ".stamp");
+  if (!existsSync(stamp) || readFileSync(stamp, "utf8").trim() !== appStamp()) throw new Error(`the shared copy of the tool in ${app} is missing or out of date: run demo-studio setup`);
+  return join(app, "bin", "demo-studio.mjs");
+}
+
+/** Copy the tool (with node_modules) to <installDir>/app when its stamp changed. */
+export function installApp(ctx, say = () => {}) {
+  const app = join(ctx.dirs.installDir, "app"), stamp = appStamp();
+  if (existsSync(join(app, ".stamp")) && readFileSync(join(app, ".stamp"), "utf8").trim() === stamp) return;
+  say(`copying the tool to ${app} (Slurm jobs run this copy)`);
+  rmSync(app, { recursive: true, force: true }); mkdirSync(app, { recursive: true });
+  for (const n of ["bin", "src", "templates", "node_modules", "package.json", "package-lock.json", "LICENSE_HEADER"]) cpSync(join(ROOT, n), join(app, n), { recursive: true, verbatimSymlinks: true });
+  writeFileSync(join(app, ".stamp"), stamp + "\n");
+}
+
 export async function setup(ctx) {
   const { dirs, env } = ctx;
   const say = (s) => console.log(`setup: ${s}`);
@@ -75,6 +102,7 @@ export async function setup(ctx) {
   mkdirSync(join(dirs.workDir, "setup"), { recursive: true });
   await speak("Setup check.", { voice: ctx.config.narration.voice, speed: 1 }, join(dirs.workDir, "setup", "check.wav"), ctx);
   keepModel(ctx);
+  installApp(ctx, say);
   say("done; run demo-studio doctor");
 }
 

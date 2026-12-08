@@ -28,7 +28,7 @@ const TEMPLATES = new URL("../templates/", import.meta.url).pathname;
 /** Defaults for every key (design §5.3, voice from the spike: Jairo's pick, sample 5). */
 export const DEFAULTS = {
   version: 1, install_dir: null, runs_dir: null, work_dir: null, executor: "auto",
-  slurm: { partition: "batch", cpus: 16, mem: "32G", time: { tts: "00:30:00", render: "02:00:00", slides: "00:30:00" }, extra: [] },
+  slurm: { partition: "auto", cpus: 16, mem: "32G", time: { tts: "00:30:00", render: "02:00:00", slides: "00:30:00" }, extra: [] },
   cpu: { cores: 16, nice: 19 },
   environment: { name: "test", kind: "testing", user_permission_granted: false },
   web: { base_url: null, allowed_urls: [], viewport: { width: 1280, height: 720, scale: 1.5 }, login: { method: "none" } },

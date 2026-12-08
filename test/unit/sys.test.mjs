@@ -81,3 +81,8 @@ test("a failure with empty stderr reports the end of stdout", async () => {
   // the output ("reason") does not occur in the arguments ("reas%s"), so only stdout can supply it
   await assert.rejects(run("sh", ["-c", "printf 'reas%s\\n' on; exit 1"], {}), /reason/);
 });
+
+test("DEMO_STUDIO_WORK_DIR (set by a Slurm job) picks the work dir", () => {
+  const d = resolveDirs({}, { env: { ...env, DEMO_STUDIO_WORK_DIR: "/opt/ana/demo-studio_123" }, exists: cluster });
+  assert.equal(d.workDir, "/opt/ana/demo-studio_123");
+});

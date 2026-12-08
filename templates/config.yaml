@@ -23,7 +23,7 @@ work_dir: null
 
 # Heavy stages (narration, render): auto = Slurm when sbatch exists, else local.
 executor: auto
-slurm: { partition: batch, cpus: 16, mem: 32G, extra: [] }   # contractors: a -contr partition
+slurm: { partition: auto, cpus: 16, mem: 32G, extra: [] }    # auto: batch, or batch-contr for contractor groups
 cpu: { cores: 16, nice: 19 }                                  # limit for local heavy stages
 
 # The environment gate: only testing or staging, unless the owner granted permission.

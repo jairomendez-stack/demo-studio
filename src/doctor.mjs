@@ -79,12 +79,37 @@ export async function doctor(ctx, probe = realProbe(ctx)) {
   return { ok: checks.every((c) => c.ok), checks };
 }
 
+/**
+ * `doctor --slurm` (design §5.9): run the checks inside a one-minute job, so they see a compute node (Chrome,
+ * Node, Python, the shared install), and return that node's report.
+ */
+export async function doctorOnSlurm(ctx) {
+  const { jobScript, submitAndWait, checkSubmitDir, resolvePartition, userGroups } = await import("./exec/slurm.mjs");
+  const { writeJobContext } = await import("./context.mjs");
+  const { appCli } = await import("./setup.mjs");
+  const { mkdirSync, readdirSync, readFileSync } = await import("node:fs");
+  const runDir = join(ctx.dirs.runsDir, `_probe-${Date.now()}`);
+  checkSubmitDir(runDir, ctx.dirs.cluster);
+  mkdirSync(runDir, { recursive: true });
+  writeJobContext(ctx, runDir);
+  const slurm = { ...ctx.config.slurm, partition: resolvePartition(ctx.config.slurm.partition, await userGroups()), cpus: 1, mem: "2G", time: { doctor: "00:05:00" } };
+  await submitAndWait(jobScript({ stage: "doctor", runDir, slurm, node: process.execPath, cli: appCli(ctx) }), runDir, { label: "doctor" });
+  const log = readdirSync(join(runDir, "jobs")).find((f) => f.endsWith(".log"));
+  const text = readFileSync(join(runDir, "jobs", log), "utf8");
+  const json = text.split("\n").find((l) => l.startsWith("{"));
+  if (!json) throw new CliError(`the probe job printed no report:\n${text.slice(-800)}`);
+  return { node: text.match(/on (\S+) in/)?.[1], ...JSON.parse(json) };
+}
+
 export function register(program) {
   program.command("doctor").description("check what Demo Studio needs, with fixes")
-    .option("--json", "print the report as JSON").option("--project <dir>", "project directory", ".")
+    .option("--json", "print the report as JSON").option("--slurm", "run the checks on a compute node, as a Slurm job")
+    .option("--project <dir>", "project directory", ".")
     .action(async (opts) => {
       const { makeContext } = await import("./context.mjs");
-      const r = await doctor(makeContext(opts.project));
+      const ctx = makeContext(opts.project);
+      const r = opts.slurm ? await doctorOnSlurm(ctx) : await doctor(ctx);
+      if (opts.slurm) console.log(`checks on compute node ${r.node ?? "?"}:`);
       if (opts.json) console.log(JSON.stringify(r));
       else for (const c of r.checks) console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name.padEnd(13)} ${c.detail ?? ""}${c.fix ? `\n     fix: ${c.fix}` : ""}`);
       if (!r.ok) throw new CliError("some checks failed", 1);

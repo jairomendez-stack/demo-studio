@@ -15,8 +15,9 @@
  * The context every stage receives: the project config, the resolved directories, and the environment for
  * child processes (design §3). Built once per command.
  */
-import { mkdirSync } from "node:fs";
-import { loadConfig } from "./config.mjs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadConfig, DEFAULTS, merge } from "./config.mjs";
 import { resolveDirs, childEnv } from "./sys.mjs";
 
 /** @returns {{config: object, dirs: object, env: object}} */
@@ -25,4 +26,19 @@ export function makeContext(projectDir) {
   const dirs = resolveDirs(config);
   for (const d of [dirs.workDir, dirs.tmpDir]) mkdirSync(d, { recursive: true });
   return { config, dirs, env: childEnv(dirs) };
+}
+
+/** What a Slurm job needs to rebuild its context: shared dirs and the config parts stages read. */
+export function writeJobContext(ctx, runDir) {
+  const { cpu, narration, brand, web } = ctx.config;
+  writeFileSync(join(runDir, "job-context.json"), JSON.stringify({ dirs: { installDir: ctx.dirs.installDir, runsDir: ctx.dirs.runsDir, cluster: ctx.dirs.cluster }, config: { cpu, narration, brand, web } }, null, 2) + "\n");
+}
+
+/** A job's context, from `<runDir>/job-context.json` only (the project may not be visible on the node). */
+export function contextFromRun(runDir, env = process.env) {
+  const job = JSON.parse(readFileSync(join(runDir, "job-context.json"), "utf8"));
+  const config = merge(DEFAULTS, job.config);
+  const dirs = resolveDirs({ install_dir: job.dirs.installDir, runs_dir: job.dirs.runsDir }, { env });
+  for (const d of [dirs.workDir, dirs.tmpDir]) mkdirSync(d, { recursive: true });
+  return { config, dirs: { ...dirs, cluster: job.dirs.cluster }, env: childEnv(dirs, env) };
 }

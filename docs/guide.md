@@ -153,3 +153,18 @@ Selectors are CSS inside the slide (`#<slide>` is added for you).
 Other presentation keys: `demo: {spec, outro: false, inputs, zooms: [{step, at: [x%, y%], scale, from_s}], still}`
 after a section; `chapters: [{title, from: <slide>}]` (progress bar); `demo_card: {seconds, hold_into_demo_s,
 eyebrow}`; `drift: true` (slow push-in) on a section.
+
+## Running on Slurm
+
+With `executor: auto` (the default) and `sbatch` on PATH, narration and rendering run as Slurm jobs; capture,
+edit and slides always run where you start `demo-studio` (capture must reach the app and your shell).
+
+- `demo-studio setup` puts everything jobs need in `install_dir` (on /share on the cluster), including a copy
+  of the tool itself; run it again after updating Demo Studio.
+- `demo-studio doctor --slurm` runs the checks inside a one-minute job and prints the node's report.
+- Jobs are submitted from the run dir on /share, work in `/opt/$USER/demo-studio_<jobid>` (wiped by the
+  Epilog), write their outputs back to the run dir, and are waited for with `slurm-wait-job`. Logs:
+  `<run dir>/jobs/<stage>_<jobid>.log`. Ctrl+C cancels your job.
+- `slurm:` in the config sets the envelope: `partition: auto` (`batch`, or `batch-contr` for contractor
+  groups), `cpus`, `mem`, `time: {tts, render}`, `extra: ["--constraint=el9"]`.
+- `executor: local` (or `--local`) runs everything here, limited to `cpu.cores` cores at `nice 19`.
