@@ -102,3 +102,18 @@ a web page. The shell gets your environment plus `terminal.env`, with `TMPDIR` i
   `PROMPT_COMMAND`; a login shell whose rc overwrites it cannot use `wait_exit`.
 - `expect` and `capture` read the terminal's text, scrollback included.
 Example: `examples/terminal-hello`.
+
+## Long waits
+
+A build, a test run or a simulation can take minutes. Record it in real time and fast-forward it in the video:
+
+```yaml
+  - caption: "The regression runs"
+    narration: "The regression takes about twenty minutes; here it is fast-forwarded."
+    actions: [{ wait_for: { text: "ALL PASSED", timeout_s: 1800 } }, { wait_exit: { code: 0 } }]
+    edit: { fit_s: 4 }        # or: { speedup: 20 }
+```
+
+The step is squeezed to `fit_s` seconds (or divided by `speedup`); if that is shorter than its narration, the
+last frame is held until the narration ends. The video shows a "⏩ 20 min" label during the fast-forward.
+`wait_for` times out after 10 minutes unless `timeout_s` says otherwise.
