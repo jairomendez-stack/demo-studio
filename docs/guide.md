@@ -52,3 +52,20 @@ screen at least as long as its line. The default voice is `af_bella` at speed 0.
 (EQ, compression, −16 LUFS, a limiter). `demo-studio voices` lists all 54 voices of the installed model;
 `demo-studio voices --sample am_michael` writes a sample WAV. Set `narration.voice` / `speed` in the config
 or per spec. Lines are cached: an unchanged line is never re-synthesised and gives identical audio.
+
+## Install
+
+Needs Linux x86-64, Node 22+, Google Chrome or Chromium, and Python 3.10+ (for the Kokoro voice).
+
+```bash
+git clone <repo> demo-studio && cd demo-studio
+npm ci                         # pinned dependencies; npm asks to approve install scripts of ffmpeg-static,
+                               # esbuild and node-pty (docs/decisions.md D6)
+npx demo-studio setup          # Python venv + Kokoro (pinned), voice model, ffmpeg, GSAP, fonts
+npx demo-studio doctor         # every check should say ok
+```
+
+`setup` is safe to run again. On the Niobium cluster everything is installed under
+`/share/basingse/scratch/$USER/demo-studio/install`, which every node sees; the voice model is copied into a
+private node-local cache (`/opt/$USER/demo-studio/hyperframes`) the first time a node needs it, because
+HyperFrames refuses caches under folders other users can write to.

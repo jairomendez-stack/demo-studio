@@ -52,7 +52,8 @@ test("childEnv redirects caches and HyperFrames, telemetry off", () => {
   const d = resolveDirs({}, { env, exists: cluster });
   const e = childEnv(d, { PATH: "/usr/bin" });
   assert.equal(e.TMPDIR, d.tmpDir);
-  assert.equal(e.HYPERFRAMES_CACHE_DIR, `${d.installDir}/hyperframes`);
+  // node-local and private: HyperFrames refuses caches under a group-writable parent (/share scratch is one)
+  assert.equal(e.HYPERFRAMES_CACHE_DIR, `${d.workDir}/hyperframes`);
   assert.equal(e.HYPERFRAMES_NO_TELEMETRY, "1");
   assert.equal(e.HYPERFRAMES_SKIP_SKILLS, "1");
   assert.equal(e.DO_NOT_TRACK, "1");
@@ -74,4 +75,9 @@ test("quotes paths with spaces", async () => {
 test("a secret command failure withholds its output", async () => {
   await assert.rejects(run("sh", ["-c", "echo SECRET123; echo SECRET456 >&2; exit 1"], { secret: true }),
     (e) => e instanceof CliError && !/SECRET/.test(e.message) && /withheld/.test(e.message));
+});
+
+test("a failure with empty stderr reports the end of stdout", async () => {
+  // the output ("reason") does not occur in the arguments ("reas%s"), so only stdout can supply it
+  await assert.rejects(run("sh", ["-c", "printf 'reas%s\\n' on; exit 1"], {}), /reason/);
 });

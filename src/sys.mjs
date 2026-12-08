@@ -48,7 +48,9 @@ export function resolveDirs(config = {}, { env = process.env, exists = existsSyn
  * $HOME with telemetry, update checks and skill installation off (spike NOTES, stage 1).
  */
 export function childEnv(dirs, base = process.env, extra = {}) {
-  const hf = join(dirs.installDir, "hyperframes");
+  // Node-local and private: HyperFrames refuses a cache under a group-writable parent, and the cluster's
+  // /share/basingse/scratch/$USER is one. The Kokoro model is seeded from the shared install (tts/kokoro.mjs).
+  const hf = join(dirs.workDir, "hyperframes");
   return {
     ...base,
     TMPDIR: dirs.tmpDir,
@@ -91,7 +93,7 @@ export function run(cmd, args, { env, cwd, secret = false, timeoutMs, input } = 
     child.on("close", (code) => {
       if (code === 0) return resolve({ code, stdout, stderr });
       if (secret) return reject(new CliError(`${cmd} failed with exit ${code} (output withheld)`));
-      const err = new CliError(`${cmd} ${args.join(" ")} failed with exit ${code}: ${stderr.trim().slice(-500)}`);
+      const err = new CliError(`${cmd} ${args.join(" ")} failed with exit ${code}: ${(stderr.trim() || stdout.trim()).slice(-500)}`);
       err.result = { code, stdout, stderr };
       reject(err);
     });
