@@ -59,7 +59,7 @@ or per spec. Lines are cached: an unchanged line is never re-synthesised and giv
 Needs Linux x86-64, Node 22+, Google Chrome or Chromium, and Python 3.10+ (for the Kokoro voice).
 
 ```bash
-git clone <repo> demo-studio && cd demo-studio
+git clone https://github.com/NiobiumInc/demo-studio.git && cd demo-studio
 npm ci                         # pinned dependencies; npm asks to approve install scripts of ffmpeg-static,
                                # esbuild and node-pty (docs/decisions.md D6)
 demo-studio setup          # Python venv + Kokoro (pinned), voice model, ffmpeg, GSAP, fonts
