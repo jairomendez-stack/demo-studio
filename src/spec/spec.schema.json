@@ -38,6 +38,8 @@
       "hover": { "$ref": "#/$defs/selector" },
       "upload": { "type": "object", "additionalProperties": false, "required": ["into", "files"], "properties": {
         "into": { "$ref": "#/$defs/selector" }, "files": { "type": "array", "minItems": 1, "items": { "type": "string" } } } },
+      "save": { "type": "object", "additionalProperties": false, "required": ["from", "file"], "properties": {
+        "from": { "$ref": "#/$defs/selector" }, "file": { "type": "string", "minLength": 1 } } },
       "key": { "type": "string" } } },
     "step": { "type": "object", "additionalProperties": false, "required": ["caption", "narration"], "properties": {
       "caption": { "type": "string" }, "narration": { "type": "string" }, "use": { "enum": ["web", "terminal"] },

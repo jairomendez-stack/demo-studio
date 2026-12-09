@@ -72,3 +72,17 @@ type=file>` behind a styled button works (the one place selectors may match a hi
 presses a key on the page, with the terminal's names (Up and Down become Playwright's arrows). Paths in `upload`
 are absolute or relative to the project folder and are checked before any browser starts, so a typo costs
 nothing. The schema validates the shapes (a selector needs one of css, label, placeholder, role or text).
+
+## D14. Web action `save`: a page value into a private file (2026-12-09)
+DQA-286 video 13 creates a personal API token on a web page (shown once, on screen) and then types `cad-portal
+login`, which must receive that token. `capture` could carry it only as a spec variable, and variables are listed
+in `meta.json` and the run's `capture.json`; the design allows the token on screen and nowhere else. A new action,
+`save: {from: <selector>, file: <path>}`, writes the text or input value of the element to a file created with
+mode 0600 (a folder it creates is 0700; an existing file is replaced, so it cannot keep looser permissions). The
+terminal side needs nothing new: the spec's hidden shell setup reads the file (`cad-portal login --token
+"$(cat ...)"`). It is an action, not a `capture` option, because `capture` is a step-level regex over the whole page
+text feeding `{name}`; a selector and a file are a different contract and must not share its path into variables.
+The value is held in memory only: the step's record gets `saved: [<path>]` (no value, no length), and the value is
+replaced by `[saved]` in the step text files (`text/<step>.txt`, which the QA scan reads), in step error messages
+and in logs. Paths expand `~` and `$VAR` (an unset one is an error) and are otherwise relative to the project
+folder. The file stays after the run (a spec `cleanup` can remove it); the video still shows what was on screen.

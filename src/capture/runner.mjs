@@ -36,6 +36,14 @@ const fillDeep = (v, vars) => typeof v === "string" ? fill(v, vars)
   : Array.isArray(v) ? v.map((x) => fillDeep(x, vars))
   : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillDeep(x, vars)])) : v;
 
+/** Replace every secret (a value `save` wrote to a file) in `text` with "[saved]". */
+export function redact(text, secrets) {
+  let out = text;
+  for (const s of secrets) out = out.split(s).join("[saved]");
+  return out;
+}
+const secretsOf = (drivers) => new Set(Object.values(drivers).flatMap((d) => [...(d.secrets ?? [])]));
+
 const realClock = { now: () => Date.now() / 1000, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
 /**
@@ -57,8 +65,9 @@ export async function runSteps({ spec, timing, drivers, vars, clock = realClock,
     try {
       for (const a of step.actions ?? [step.action]) await driver.act(fillDeep(a, vars));
       if (step.expect) await driver.expect(fillDeep(step.expect, vars), { timeoutMs: (step.expect.timeout_s ?? 30) * 1000 });
-    } catch (e) { e.message = `${key} (${step.caption}): ${e.message}`; throw e; }
-    const text = await driver.text().catch(() => "");
+    } catch (e) { e.message = redact(`${key} (${step.caption}): ${e.message}`, secretsOf(drivers)); throw e; }
+    const saved = Object.values(drivers).flatMap((d) => d.takeSaved?.() ?? []);
+    const text = redact(await driver.text().catch(() => ""), secretsOf(drivers));
     for (const [name, re] of Object.entries(step.capture ?? {})) {
       const m = text.match(parseRegex(re));
       if (!m) throw new Error(`${key} (${step.caption}): could not capture ${name} with ${re}`);
@@ -68,9 +77,12 @@ export async function runSteps({ spec, timing, drivers, vars, clock = realClock,
     const hold = Math.max(floor - acted, step.settle_s ?? SETTLE_S);
     if (hold > 0) await clock.sleep(hold * 1000);
     const end = clock.now();
-    steps.push({ key, caption: step.caption, driver: step.use ?? spec.type, start_s: +(start - t0).toFixed(3), end_s: +(end - t0).toFixed(3), narration_s, floor_s: floor, action_s: +acted.toFixed(3), text });
+    steps.push({ key, caption: step.caption, driver: step.use ?? spec.type, start_s: +(start - t0).toFixed(3), end_s: +(end - t0).toFixed(3), narration_s, floor_s: floor, action_s: +acted.toFixed(3), ...(saved.length ? { saved } : {}), text });
     log(`${key} action ${acted.toFixed(2)} s, floor ${floor.toFixed(2)} s`);
   }
+  // A value on screen before it was saved (the step that showed the token) is in earlier steps' text too.
+  const secrets = secretsOf(drivers);
+  if (secrets.size) for (const s of steps) s.text = redact(s.text, secrets);
   const outro = seg("outro");
   if (spec.outro && outro) {
     const s = clock.now();
