@@ -13,19 +13,36 @@
 
 /**
  * The web driver (design §5.4, ported from the spike): Playwright actions on visible elements, a highlight
- * before each click, no spell-check underlines in typed fields, and the environment gate on every navigation.
+ * before each click or hover, no spell-check underlines in typed fields, and the environment gate on every
+ * navigation. `hover`, `upload` and `key` are the actions a demo needs for tooltips, file inputs and shortcuts.
  */
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseRegex } from "./selectors.mjs";
 import { urlAllowed } from "../config.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The file paths of an `upload` action: absolute, or relative to the project folder. */
+export const uploadPaths = (files, projectDir) => files.map((f) => resolve(projectDir ?? process.cwd(), f));
+
+/** The first path an `upload` names that does not exist, or null. Paths with an unfilled `{var}` are not checked. */
+export function missingUpload(files, projectDir) {
+  return uploadPaths(files.filter((f) => !/\{\w+\}/.test(f)), projectDir).find((p) => !existsSync(p)) ?? null;
+}
+
+/** A spec key name as Playwright spells it: Up/Down/Left/Right are arrows, Ctrl is Control (Enter, Escape, Tab... as is). */
+export function playwrightKey(name) {
+  return name.replace(/^(?:(.*)\+)?(Up|Down|Left|Right)$/, (_, mod, k) => `${mod ? `${mod}+` : ""}Arrow${k}`).replace(/\bCtrl\b/g, "Control");
+}
+
 /**
  * A Playwright locator for a spec selector: {css} {label} {placeholder} {role, name} {text}. Only visible
- * elements count (a page can hold a hidden form with the same labels). Labels match non-exactly: a required
- * field's label ends in " *".
+ * elements count (a page can hold a hidden form with the same labels), unless `visibleOnly` is false (an
+ * upload's target is often a hidden `<input type=file>` behind a styled button). Labels match non-exactly: a
+ * required field's label ends in " *".
  */
-export function locate(page, sel) {
+export function locate(page, sel, { visibleOnly = true } = {}) {
   let l;
   if (sel.css) l = page.locator(sel.css);
   else if (sel.label) l = page.getByLabel(parseRegex(sel.label));
@@ -33,7 +50,7 @@ export function locate(page, sel) {
   else if (sel.role) l = page.getByRole(sel.role, sel.name ? { name: parseRegex(sel.name) } : {});
   else if (sel.text) l = page.getByText(parseRegex(sel.text));
   else throw new Error(`unknown selector ${JSON.stringify(sel)}`);
-  return l.filter({ visible: true }).first();
+  return (visibleOnly ? l.filter({ visible: true }) : l).first();
 }
 
 /** @returns {Promise<{act, expect, text, exempt}>} */
@@ -72,6 +89,14 @@ export async function webDriver(page, ctx) {
       await l.evaluate((e) => { e.spellcheck = false; });
       await l.click(); await l.pressSequentially(text, { delay: delay_ms });
     },
+    // The pointer stays over the target until the next action, so a tooltip or hover state is on screen for the hold.
+    hover: async (sel) => { const l = locate(page, sel); await l.scrollIntoViewIfNeeded(); await highlight(l, 700); await l.hover(); },
+    upload: async ({ into, files }) => {
+      const missing = missingUpload(files, ctx.projectDir);
+      if (missing) throw new Error(`upload: no such file: ${missing}`);
+      await locate(page, into, { visibleOnly: false }).setInputFiles(uploadPaths(files, ctx.projectDir));
+    },
+    key: async (name) => { await page.keyboard.press(playwrightKey(name)); },
     scroll_to: async (sel) => { await locate(page, sel).evaluate((e) => e.scrollIntoView({ behavior: "smooth", block: "center" })); await sleep(800); },
     wait: async (s) => sleep(s * 1000),
   };

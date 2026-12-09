@@ -29,7 +29,7 @@ import { CliError } from "../cli.mjs";
 import { newRecordingContext, recordSize, launchBrowser } from "./browser.mjs";
 import { Recorder, framesToVideo } from "./recorder.mjs";
 import { runSteps, fill } from "./runner.mjs";
-import { webDriver } from "./web.mjs";
+import { webDriver, missingUpload } from "./web.mjs";
 import { login } from "./login.mjs";
 import { startPty } from "./terminal/server.mjs";
 import { terminalDriver } from "./terminal/driver.mjs";
@@ -54,10 +54,22 @@ export function mergeFrames(sources, segments) {
   return out;
 }
 
+/** Fail before any browser starts when an `upload` names a file that is not there. */
+function checkUploads(spec, ctx) {
+  (spec.steps ?? []).forEach((step, i) => {
+    for (const a of step.actions ?? [step.action]) {
+      const files = a.upload?.files;
+      const missing = Array.isArray(files) ? missingUpload(files, ctx.projectDir) : null;
+      if (missing) throw new CliError(`step-${String(i + 1).padStart(2, "0")} (${step.caption}): upload: no such file: ${missing}`);
+    }
+  });
+}
+
 /** Record `[{spec, runDir}]` in order. Returns `{vars}`. Throws the first step failure, after cleanup. */
 export async function capture(runs, ctx, { log = (l) => console.log(l), onPty, keepFrames = false } = {}) {
   const { config } = ctx;
   checkGate(config);
+  for (const { spec } of runs) checkUploads(spec, ctx);
   const all = new Set(runs.flatMap((r) => [...needs(r.spec)]));
   const loginCfg = config.web.login ?? { method: "none" };
   const browser = await launchBrowser(ctx);

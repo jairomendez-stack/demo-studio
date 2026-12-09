@@ -14,7 +14,7 @@
 /** The web driver and login methods against the example app (design §5.4, §5.3 login, §7 gate). */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync as rd, existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { readdirSync as rd, rmSync, existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../helpers/serve.mjs";
 import { captureWeb } from "../helpers/capture-web.mjs";
@@ -93,4 +93,34 @@ test("M3: a login command that never finishes times out", async () => {
   await assert.rejects(captureWeb(spec(), ctx, runDir("web-slowlogin")), /slow\.sh/);
   assert.ok(Date.now() - t < 20000, `${(Date.now() - t) / 1000} s`);
   ctx.config.web.login = { method: "none" };
+});
+
+const webSteps = (steps) => { const s = spec(); s.steps = steps; delete s.outro; return s; };
+const step = (caption, actions, expect) => ({ caption, narration: `${caption}.`, actions, ...(expect ? { expect } : {}), settle_s: 0.2 });
+
+test("hover shows a CSS tooltip, upload fills a hidden file input, key Escape closes a panel", async () => {
+  const s = webSteps([
+    step("Open", [{ goto: "/index.html" }]),
+    step("Tooltip", [{ hover: { css: "#tip" } }], { text: "The rule id is stable across edits." }),
+    step("Upload", [{ upload: { into: { css: "#file" }, files: ["sample-upload.log"] } }], { text: "Chosen: sample-upload.log" }),
+    step("Help", [{ click: { role: "button", name: "Help" } }], { text: "Help open" }),
+    step("Escape", [{ key: "Escape" }], { text: "Help closed" }),
+  ]);
+  const { steps } = await captureWeb(s, ctx, runDir("web-new-actions"));
+  assert.match(steps[1].text, /stable across edits/);
+  assert.match(steps[2].text, /Chosen: sample-upload\.log/);
+  assert.match(steps[4].text, /Help closed/);
+});
+
+test("the tooltip is not there without a hover", async () => {
+  const s = webSteps([step("Open", [{ goto: "/index.html" }], { css: "#tip" })]);
+  const { steps } = await captureWeb(s, ctx, runDir("web-no-hover"));
+  assert.doesNotMatch(steps[0].text, /stable across edits/);
+});
+
+test("upload of a missing file fails before capture starts", async () => {
+  const s = webSteps([step("Open", [{ goto: "/index.html" }]), step("Upload", [{ upload: { into: { css: "#file" }, files: ["no-such.log"] } }])]);
+  const dir = runDir("web-upload-missing"); rmSync(dir, { recursive: true, force: true });
+  await assert.rejects(captureWeb(s, ctx, dir), /upload: no such file: .*no-such\.log/);
+  assert.ok(!existsSync(join(dir, "capture.mp4")) && !existsSync(join(dir, "capture.json")));
 });

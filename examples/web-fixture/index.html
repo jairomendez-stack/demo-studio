@@ -20,6 +20,11 @@ or (iv) remove any proprietary notices from the Product.
   <form id="add"><label for="item">Item</label><input id="item" autocomplete="off"><button type="submit">Add</button></form>
   <p id="status" role="status"></p>
   <ul id="list"></ul>
+  <p>Hover over <span id="tip" class="tip" tabindex="0">the rule id<span class="tip-text" role="tooltip">The rule id is stable across edits.</span></span> for a hint.</p>
+  <p><label class="pick" for="file">Choose a log</label><input id="file" type="file" hidden> <span id="picked">No log chosen</span></p>
+  <p><button id="help-open" type="button">Help</button></p>
+  <div id="help" role="dialog" aria-label="Help panel" hidden>Press Escape to close this panel.</div>
+  <p id="help-state" role="status"></p>
   <p class="out"><a href="https://example.com/">An outside link</a> · <a id="popout" href="https://example.com/" target="_blank">The same, in a new window</a></p>
 </main>
 <script src="app.js"></script>

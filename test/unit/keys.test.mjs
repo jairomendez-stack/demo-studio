@@ -26,3 +26,13 @@ test("key names map to terminal input", () => {
   assert.equal(keyCode("Escape"), "\x1b");
   assert.throws(() => keyCode("Hyper+Q"), /Hyper\+Q/);
 });
+
+test("web key names map to Playwright's", async () => {
+  const { playwrightKey } = await import("../../src/capture/web.mjs");
+  assert.equal(playwrightKey("Enter"), "Enter");
+  assert.equal(playwrightKey("Up"), "ArrowUp");
+  assert.equal(playwrightKey("Down"), "ArrowDown");
+  assert.equal(playwrightKey("Ctrl+A"), "Control+A");
+  assert.equal(playwrightKey("PageDown"), "PageDown");
+  assert.equal(playwrightKey("Escape"), "Escape");
+});

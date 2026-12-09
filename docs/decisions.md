@@ -63,3 +63,12 @@ Fast-forwards never slow a step down and `overlay: none` hides the label; captio
 failed wait or a SIGTERM cancels the job; demo specs are validated up front; setup refuses a node-local install
 under Slurm; probe dirs are removed; QA adds `contact.png`, meta adds captured values and the browser version;
 e2e helpers use the real capture stage; an interrupted capture keeps its cleanup report.
+
+## D13. Web actions `hover`, `upload` and `key` (2026-12-08)
+The DQA-286 waiver tool's onboarding videos need a hover tooltip, a log upload and a key press (Escape closes a
+panel), and v0.1 could do none of them. `hover: <selector>` hovers with the click highlight and leaves the pointer
+there for the step's hold; `upload: {into, files}` sets files on the input itself, so a hidden `<input
+type=file>` behind a styled button works (the one place selectors may match a hidden element); `key: <Name>`
+presses a key on the page, with the terminal's names (Up and Down become Playwright's arrows). Paths in `upload`
+are absolute or relative to the project folder and are checked before any browser starts, so a typo costs
+nothing. The schema validates the shapes (a selector needs one of css, label, placeholder, role or text).

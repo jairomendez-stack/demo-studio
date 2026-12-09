@@ -16,16 +16,16 @@
  * child processes (design §3). Built once per command.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { loadConfig, DEFAULTS, merge } from "./config.mjs";
 import { resolveDirs, childEnv } from "./sys.mjs";
 
-/** @returns {{config: object, dirs: object, env: object}} */
+/** @returns {{config: object, dirs: object, env: object, projectDir: string}} projectDir resolves `upload` paths. */
 export function makeContext(projectDir) {
   const config = loadConfig(projectDir);
   const dirs = resolveDirs(config);
   for (const d of [dirs.workDir, dirs.tmpDir]) mkdirSync(d, { recursive: true });
-  return { config, dirs, env: childEnv(dirs) };
+  return { config, dirs, env: childEnv(dirs), projectDir: resolve(projectDir) };
 }
 
 /** What a Slurm job needs to rebuild its context: shared dirs and the config parts stages read. */

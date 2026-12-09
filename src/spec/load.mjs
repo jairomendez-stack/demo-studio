@@ -28,7 +28,7 @@ const validate = new Ajv({ allErrors: true }).compile(SCHEMA);
 
 /** Actions each driver understands (design §5.4). */
 export const ACTIONS = {
-  web: ["goto", "click", "type", "scroll_to", "wait"],
+  web: ["goto", "click", "type", "scroll_to", "hover", "upload", "key", "wait"],
   terminal: ["run", "type", "key", "wait_for", "wait_exit", "clear", "wait"],
 };
 /** Presentation cues and entrance effects (design §5.4, proven in the spike's v2). */
