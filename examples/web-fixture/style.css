@@ -19,3 +19,8 @@ form { display: flex; gap: 12px; align-items: center; }
 input { font: inherit; padding: 8px 12px; border: 2px solid #C5CDD8; border-radius: 6px; }
 button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: #2A78D6; color: #fff; }
 li { padding: 8px 0; border-bottom: 1px solid #E9EDF3; }
+.tip { position: relative; border-bottom: 2px dotted #2A78D6; }
+.tip-text { display: none; position: absolute; left: 0; top: 1.8em; width: 260px; padding: 8px 12px; border-radius: 6px; background: #14213D; color: #fff; font-size: 16px; z-index: 1; }
+.tip:hover .tip-text { display: block; }
+.pick { padding: 8px 18px; border-radius: 6px; background: #2A78D6; color: #fff; cursor: pointer; }
+#help { padding: 12px 16px; border: 2px solid #C5CDD8; border-radius: 6px; background: #fff; }

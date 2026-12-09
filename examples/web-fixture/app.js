@@ -31,3 +31,12 @@ if (form) {
     document.getElementById("item").value = "";
   });
 }
+
+// Hover tooltip is pure CSS (style.css). The log picker shows the chosen file's name; Escape closes the help panel.
+const file = document.getElementById("file");
+if (file) file.addEventListener("change", () => { document.getElementById("picked").textContent = `Chosen: ${file.files[0]?.name ?? "none"}`; });
+const help = document.getElementById("help");
+if (help) {
+  document.getElementById("help-open").addEventListener("click", () => { help.hidden = false; document.getElementById("help-state").textContent = "Help open"; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !help.hidden) { help.hidden = true; document.getElementById("help-state").textContent = "Help closed"; } });
+}

@@ -31,7 +31,14 @@
   ],
   "additionalProperties": false,
   "$defs": {
-    "action": { "type": "object", "minProperties": 1, "maxProperties": 1 },
+    "selector": { "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": { "css": { "type": "string" }, "label": { "type": "string" }, "placeholder": { "type": "string" }, "role": { "type": "string" }, "name": { "type": "string" }, "text": { "type": "string" } },
+      "anyOf": [{ "required": ["css"] }, { "required": ["label"] }, { "required": ["placeholder"] }, { "required": ["role"] }, { "required": ["text"] }] },
+    "action": { "type": "object", "minProperties": 1, "maxProperties": 1, "properties": {
+      "hover": { "$ref": "#/$defs/selector" },
+      "upload": { "type": "object", "additionalProperties": false, "required": ["into", "files"], "properties": {
+        "into": { "$ref": "#/$defs/selector" }, "files": { "type": "array", "minItems": 1, "items": { "type": "string" } } } },
+      "key": { "type": "string" } } },
     "step": { "type": "object", "additionalProperties": false, "required": ["caption", "narration"], "properties": {
       "caption": { "type": "string" }, "narration": { "type": "string" }, "use": { "enum": ["web", "terminal"] },
       "action": { "$ref": "#/$defs/action" }, "actions": { "type": "array", "items": { "$ref": "#/$defs/action" }, "minItems": 1 },

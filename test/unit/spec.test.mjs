@@ -68,3 +68,27 @@ for (const k of ["web", "terminal"])
     const f = new URL(`../../templates/spec-${k}.yaml`, import.meta.url).pathname;
     assert.deepEqual(checkSpec(loadSpec(f, config)), []);
   });
+
+const webSpec = (action) => tmpSpec("web-actions.yaml", `id: e\ntype: web\ntitle: t\nsteps:\n  - { caption: a, narration: b, action: ${action} }\n`);
+
+test("hover, upload and key are valid web actions", () => {
+  for (const a of ["{ hover: { css: '#tip' } }", "{ hover: { role: button, name: Help } }",
+    "{ upload: { into: { css: '#file' }, files: ['a.log', '/abs/b.log'] } }", "{ key: Escape }"]) {
+    const spec = loadSpec(webSpec(a), config);
+    assert.deepEqual(checkSpec(spec), [], a);
+  }
+});
+
+test("hover needs a selector, upload needs into and files", () => {
+  assert.throws(() => loadSpec(webSpec("{ hover: 'x' }"), config), /action\/hover/);
+  assert.throws(() => loadSpec(webSpec("{ hover: { colour: red } }"), config), /action\/hover/);
+  assert.throws(() => loadSpec(webSpec("{ upload: { files: ['a'] } }"), config), /upload must have required property 'into'/);
+  assert.throws(() => loadSpec(webSpec("{ upload: { into: { css: '#f' } } }"), config), /upload must have required property 'files'/);
+  assert.throws(() => loadSpec(webSpec("{ upload: { into: 'x', files: ['a'] } }"), config), /action\/upload\/into/);
+  assert.throws(() => loadSpec(webSpec("{ upload: { into: { css: '#f' }, files: [] } }"), config), /upload\/files/);
+  assert.throws(() => loadSpec(webSpec("{ key: 5 }"), config), /action\/key/);
+});
+
+test("the terminal's key and type actions keep their own shapes", () => {
+  assert.deepEqual(checkSpec(load("term-ok.yaml")), []);
+});

@@ -40,7 +40,11 @@ driver for this step), `expect` (a selector, or `{text|regex}` in a terminal, th
 Each step stays on screen at least as long as its narration plus 0.4 s.
 
 **Web actions**: `goto: "/path"`, `click: <selector>`, `type: {into: <selector>, text, delay_ms}`,
-`scroll_to: <selector>`, `wait: <seconds>`. Selectors: `{css}`, `{label}`, `{placeholder}`, `{role, name}`,
+`scroll_to: <selector>`, `hover: <selector>` (outlined like a click; the pointer stays until the next action, so a
+tooltip stays on screen for the step's hold), `upload: {into: <selector>, files: [<path>, ...]}` (sets files on a
+file input, hidden ones included; paths absolute or relative to the project folder; a missing file fails the run
+before recording with `upload: no such file: <path>`), `key: <Name>` (presses a key on the page: `Enter`, `Escape`,
+`Tab`, `Up`, `Down`, `Ctrl+A`, any Playwright key name), `wait: <seconds>`. Selectors: `{css}`, `{label}`, `{placeholder}`, `{role, name}`,
 `{text}`; a value in `/slashes/` is a regular expression.
 
 **Terminal actions**: `run: "<command>"`, `type: {text, delay_ms}`, `key: Enter|Ctrl+C|Tab|Up|Down|Escape`,
