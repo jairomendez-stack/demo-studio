@@ -206,7 +206,7 @@ Schemas are JSON Schema files; `validate` reports the path of each error.
 `edit`. The timing rule holds for every step: on screen ≥ narration + 0.4 s, or `hold_min_s` (proven).
 
 Web actions (proven in the spike): `goto`, `click`, `type {into, text, delay_ms}`, `scroll_to`, `hover`, `upload {into, files}`,
-`key`, `wait`,
+`save {from, file}` (a page value into a 0600 file, never into meta.json; D14), `key`, `wait`,
 selectors `{css | label | placeholder | role+name | text}` (visible elements only; labels match non-exactly
 because required fields carry " *"). Values captured with a regex become `{name}` for later steps and specs.
 

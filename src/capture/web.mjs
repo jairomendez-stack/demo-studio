@@ -16,8 +16,9 @@
  * before each click or hover, no spell-check underlines in typed fields, and the environment gate on every
  * navigation. `hover`, `upload` and `key` are the actions a demo needs for tooltips, file inputs and shortcuts.
  */
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync, chmodSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, resolve } from "node:path";
 import { parseRegex } from "./selectors.mjs";
 import { urlAllowed } from "../config.mjs";
 
@@ -29,6 +30,32 @@ export const uploadPaths = (files, projectDir) => files.map((f) => resolve(proje
 /** The first path an `upload` names that does not exist, or null. Paths with an unfilled `{var}` are not checked. */
 export function missingUpload(files, projectDir) {
   return uploadPaths(files.filter((f) => !/\{\w+\}/.test(f)), projectDir).find((p) => !existsSync(p)) ?? null;
+}
+
+/**
+ * A path written in a spec: `~` and `$VAR` / `${VAR}` expand, a relative path is relative to the project folder.
+ * An unset variable is an error (a silent empty string would write somewhere unintended).
+ */
+export function expandPath(p, projectDir) {
+  const home = p.replace(/^~(?=\/|$)/, homedir());
+  const filled = home.replace(/\$(?:(\w+)|\{(\w+)\})/g, (_, a, b) => {
+    const v = process.env[a ?? b];
+    if (v === undefined) throw new Error(`$${a ?? b} is not set`);
+    return v;
+  });
+  return resolve(projectDir ?? process.cwd(), filled);
+}
+
+/**
+ * Write a secret to `file` with mode 0600 (any folder this creates is 0700). An old file is unlinked first, so one
+ * that was once world-readable cannot keep its mode. The value is never returned, logged or put in an error.
+ */
+export function writeSecretFile(file, value) {
+  const parent = dirname(file);
+  if (!existsSync(parent)) mkdirSync(parent, { recursive: true, mode: 0o700 });
+  if (existsSync(file)) unlinkSync(file);
+  writeFileSync(file, value, { mode: 0o600 });
+  chmodSync(file, 0o600); // explicit: the process umask must not matter
 }
 
 /** A spec key name as Playwright spells it: Up/Down/Left/Right are arrows, Ctrl is Control (Enter, Escape, Tab... as is). */
@@ -58,6 +85,8 @@ export async function webDriver(page, ctx) {
   const { config } = ctx;
   const accent = config.brand.colors.accent;
   let blocked = null;
+  const secrets = new Set(); // values `save` wrote to files: redacted from every text Demo Studio keeps
+  let saved = [];            // the files `save` wrote since the last takeSaved() (paths only)
   const exempt = new Set(); // origins of Demo Studio's own pages in this browser (the terminal page)
   // Any top-level navigation outside allowed_urls is aborted and fails the current step, in this page and in any
   // window it opens (popups share the context; review M4).
@@ -96,12 +125,26 @@ export async function webDriver(page, ctx) {
       if (missing) throw new Error(`upload: no such file: ${missing}`);
       await locate(page, into, { visibleOnly: false }).setInputFiles(uploadPaths(files, ctx.projectDir));
     },
+    // The text or input value of an element goes to a private file, not into a spec variable (meta.json lists those).
+    save: async ({ from, file }) => {
+      const l = locate(page, from);
+      const value = (await l.evaluate((e) => ("value" in e && typeof e.value === "string" ? e.value : e.innerText ?? e.textContent ?? ""))).trim();
+      if (!value) throw new Error(`save: ${JSON.stringify(from)} is empty`);
+      const path = expandPath(file, ctx.projectDir);
+      writeSecretFile(path, value);
+      secrets.add(value);
+      saved.push(path);
+    },
     key: async (name) => { await page.keyboard.press(playwrightKey(name)); },
     scroll_to: async (sel) => { await locate(page, sel).evaluate((e) => e.scrollIntoView({ behavior: "smooth", block: "center" })); await sleep(800); },
     wait: async (s) => sleep(s * 1000),
   };
   return {
     page,
+    /** Values `save` wrote to files; kept in memory only, to redact them from step text and error messages. */
+    secrets,
+    /** The paths `save` wrote since the last call (the step's record says only this). */
+    takeSaved() { const s = saved; saved = []; return s; },
     /** Let navigation to one of Demo Studio's own pages through (the terminal page). */
     exempt(origin) { exempt.add(origin); },
     async act(action) {

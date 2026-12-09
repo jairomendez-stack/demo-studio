@@ -43,7 +43,11 @@ Each step stays on screen at least as long as its narration plus 0.4 s.
 `scroll_to: <selector>`, `hover: <selector>` (outlined like a click; the pointer stays until the next action, so a
 tooltip stays on screen for the step's hold), `upload: {into: <selector>, files: [<path>, ...]}` (sets files on a
 file input, hidden ones included; paths absolute or relative to the project folder; a missing file fails the run
-before recording with `upload: no such file: <path>`), `key: <Name>` (presses a key on the page: `Enter`, `Escape`,
+before recording with `upload: no such file: <path>`), `save: {from: <selector>, file: <path>}` (writes the element's text or input value to a file with mode 0600, folders it
+creates 0700; `~` and `$VAR` expand, relative paths are relative to the project folder, an empty element fails
+the step. Use it for a secret on the page that a later terminal step must read, e.g. `cad-portal login --token
+"$(cat .demo-studio/secret/token)"`: unlike `capture` the value never reaches `meta.json`, `capture.json`, logs or
+`text/` files, where it reads `[saved]`; the step's record keeps only the path), `key: <Name>` (presses a key on the page: `Enter`, `Escape`,
 `Tab`, `Up`, `Down`, `Ctrl+A`, any Playwright key name), `wait: <seconds>`. Selectors: `{css}`, `{label}`, `{placeholder}`, `{role, name}`,
 `{text}`; a value in `/slashes/` is a regular expression.
 

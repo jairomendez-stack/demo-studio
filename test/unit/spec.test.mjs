@@ -89,6 +89,40 @@ test("hover needs a selector, upload needs into and files", () => {
   assert.throws(() => loadSpec(webSpec("{ key: 5 }"), config), /action\/key/);
 });
 
+test("save is a valid web action: a selector and a file", () => {
+  for (const a of ["{ save: { from: { css: '#token' }, file: '.demo-studio/secret/token' } }",
+    "{ save: { from: { label: Token }, file: '~/tok' } }", "{ save: { from: { css: '#t' }, file: '$HOME/tok' } }"]) {
+    assert.deepEqual(checkSpec(loadSpec(webSpec(a), config)), [], a);
+  }
+});
+
+test("save needs a selector and a file path", () => {
+  assert.throws(() => loadSpec(webSpec("{ save: { file: 'x' } }"), config), /save must have required property 'from'/);
+  assert.throws(() => loadSpec(webSpec("{ save: { from: { css: '#t' } } }"), config), /save must have required property 'file'/);
+  assert.throws(() => loadSpec(webSpec("{ save: { from: 'x', file: 'f' } }"), config), /action\/save\/from/);
+  assert.throws(() => loadSpec(webSpec("{ save: { from: { colour: red }, file: 'f' } }"), config), /action\/save\/from/);
+  assert.throws(() => loadSpec(webSpec("{ save: { from: { css: '#t' }, file: '' } }"), config), /save\/file/);
+  assert.throws(() => loadSpec(webSpec("{ save: { from: { css: '#t' }, file: 'f', echo: 1 } }"), config), /save/);
+});
+
+test("expandPath: ~ and $VARS, relative to the project folder, an unset variable is an error", async () => {
+  const { expandPath } = await import("../../src/capture/web.mjs");
+  process.env.DS_TEST_DIR = "/x/y";
+  assert.equal(expandPath("$DS_TEST_DIR/t", "/proj"), "/x/y/t");
+  assert.equal(expandPath("${DS_TEST_DIR}/t", "/proj"), "/x/y/t");
+  assert.equal(expandPath("a/t", "/proj"), "/proj/a/t");
+  assert.equal(expandPath("/abs/t", "/proj"), "/abs/t");
+  assert.match(expandPath("~/t", "/proj"), /^\/.+\/t$/);
+  assert.notEqual(expandPath("~/t", "/proj"), "/proj/~/t");
+  assert.throws(() => expandPath("$DS_NO_SUCH_VAR_X/t", "/proj"), /DS_NO_SUCH_VAR_X/);
+});
+
+test("redact replaces every saved value", async () => {
+  const { redact } = await import("../../src/capture/runner.mjs");
+  assert.equal(redact("a tok_1 b tok_1 c tok_2", new Set(["tok_1", "tok_2"])), "a [saved] b [saved] c [saved]");
+  assert.equal(redact("plain", new Set()), "plain");
+});
+
 test("the terminal's key and type actions keep their own shapes", () => {
   assert.deepEqual(checkSpec(load("term-ok.yaml")), []);
 });

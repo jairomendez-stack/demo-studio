@@ -14,7 +14,7 @@
 /** The web driver and login methods against the example app (design §5.4, §5.3 login, §7 gate). */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync as rd, rmSync, existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { readdirSync as rd, rmSync, existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmodSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../helpers/serve.mjs";
 import { captureWeb } from "../helpers/capture-web.mjs";
@@ -110,6 +110,39 @@ test("hover shows a CSS tooltip, upload fills a hidden file input, key Escape cl
   assert.match(steps[1].text, /stable across edits/);
   assert.match(steps[2].text, /Chosen: sample-upload\.log/);
   assert.match(steps[4].text, /Help closed/);
+});
+
+test("save writes a page value to a private file and nowhere else", async () => {
+  const dest = join(ctx.dirs.workDir, "e2e", "save-secret", "nested", "token");
+  rmSync(join(ctx.dirs.workDir, "e2e", "save-secret"), { recursive: true, force: true });
+  const s = webSteps([
+    step("Open", [{ goto: "/index.html" }]),
+    step("Show", [{ save: { from: { css: "#token" }, file: dest } }, { save: { from: { css: "#token-input" }, file: `${dest}-input` } }], { text: "tok_TEST123" }),
+  ]);
+  const dir = runDir("web-save");
+  const logs = [];
+  const { steps, record } = await captureWeb(s, ctx, dir, { log: (l) => logs.push(l) });
+  assert.equal(readFileSync(dest, "utf8"), "tok_TEST123");
+  assert.equal(readFileSync(`${dest}-input`, "utf8"), "tok_TEST123");
+  assert.equal(statSync(dest).mode & 0o777, 0o600);
+  assert.equal(statSync(join(dest, "..")).mode & 0o777, 0o700);
+  assert.deepEqual(steps[1].saved, [dest, `${dest}-input`]);
+  assert.ok(!logs.join("\n").includes("tok_TEST123"));
+  const leaks = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(json|txt|md|log|yaml)$/.test(e.name) && readFileSync(p, "utf8").includes("tok_TEST123")) leaks.push(p); } };
+  walk(dir);
+  assert.deepEqual(leaks, []);
+  assert.ok(!JSON.stringify(record).includes("tok_TEST123") && !/"length"/.test(JSON.stringify(record)));
+  assert.match(steps[1].text, /\[saved\]/);
+  // Saving again replaces the file and keeps it private.
+  chmodSync(dest, 0o644);
+  await captureWeb(s, ctx, dir);
+  assert.equal(statSync(dest).mode & 0o777, 0o600);
+});
+
+test("save fails clearly on an empty element and never names a value", async () => {
+  const s = webSteps([step("Open", [{ goto: "/index.html" }]), step("Save", [{ save: { from: { css: "#item" }, file: join(ctx.dirs.workDir, "e2e", "save-empty") } }])]);
+  await assert.rejects(captureWeb(s, ctx, runDir("web-save-empty")), /save: .*#item.* is empty/);
 });
 
 test("the tooltip is not there without a hover", async () => {
